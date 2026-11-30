@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 import '../models/models.dart';
 import '../services/api.dart';
+import '../theme/brand.dart';
 import '../widgets/common.dart';
 import 'auth_screens.dart';
 
@@ -98,58 +99,158 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_loadError != null) {
+      return Scaffold(body: SafeArea(child: _ErrorRetry(message: _loadError!, onRetry: _load)));
+    }
+
     return Scaffold(
-      body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _loadError != null
-                ? _ErrorRetry(message: _loadError!, onRetry: _load)
-                : Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(24),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Icon(Icons.send_to_mobile, size: 64, color: theme.colorScheme.primary),
-                            const SizedBox(height: 16),
-                            Text('Nisi\'s Transfert', textAlign: TextAlign.center, style: theme.textTheme.headlineMedium),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Préparez vos envois depuis votre téléphone, payez en agence.',
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyLarge,
+      backgroundColor: Brand.background,
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            const _BrandHeader(),
+            Transform.translate(
+              offset: const Offset(0, -40),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Card(
+                  elevation: 3,
+                  shadowColor: Brand.navy.withAlpha(40),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Container(width: 4, height: 22, decoration: BoxDecoration(color: Brand.orange, borderRadius: BorderRadius.circular(2))),
+                              const SizedBox(width: 10),
+                              Text('Connexion', style: theme.textTheme.titleLarge?.copyWith(color: Brand.navy, fontWeight: FontWeight.w800)),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text('Saisissez votre numéro : nous vous guidons ensuite.', style: theme.textTheme.bodyMedium?.copyWith(color: Colors.black54)),
+                          const SizedBox(height: 20),
+                          CountryField(
+                            countries: _countries,
+                            value: _countryId,
+                            onChanged: (v) => setState(() => _countryId = v),
+                          ),
+                          const SizedBox(height: 14),
+                          TextFormField(
+                            controller: _phone,
+                            keyboardType: TextInputType.phone,
+                            autofillHints: const [AutofillHints.telephoneNumber],
+                            style: const TextStyle(fontSize: 20, letterSpacing: 1, fontWeight: FontWeight.w600),
+                            decoration: InputDecoration(
+                              labelText: 'Numéro de téléphone',
+                              prefixIcon: const Icon(Icons.phone_iphone, color: Brand.navy),
+                              prefixText: _countryId != null ? '${_country.dialCode} ' : null,
                             ),
-                            const SizedBox(height: 40),
-                            CountryField(
-                              countries: _countries,
-                              value: _countryId,
-                              onChanged: (v) => setState(() => _countryId = v),
-                            ),
-                            const SizedBox(height: 16),
-                            TextFormField(
-                              controller: _phone,
-                              keyboardType: TextInputType.phone,
-                              autofillHints: const [AutofillHints.telephoneNumber],
-                              style: const TextStyle(fontSize: 20, letterSpacing: 1),
-                              decoration: InputDecoration(
-                                labelText: 'Votre numéro de téléphone',
-                                prefixText: _countryId != null ? '${_country.dialCode} ' : null,
-                              ),
-                              validator: (v) {
-                                final digits = (v ?? '').replaceAll(RegExp(r'\D'), '');
-                                return digits.length < 7 ? 'Numéro invalide' : null;
-                              },
-                              onFieldSubmitted: (_) => _continue(),
-                            ),
-                            const SizedBox(height: 24),
-                            PrimaryButton(label: 'Continuer', onPressed: _continue, busy: _busy),
-                          ],
-                        ),
+                            validator: (v) {
+                              final digits = (v ?? '').replaceAll(RegExp(r'\D'), '');
+                              return digits.length < 7 ? 'Numéro invalide' : null;
+                            },
+                            onFieldSubmitted: (_) => _continue(),
+                          ),
+                          const SizedBox(height: 22),
+                          PrimaryButton(label: 'Continuer', onPressed: _continue, busy: _busy),
+                        ],
                       ),
                     ),
                   ),
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(28, 0, 28, 28),
+              child: Column(
+                children: [
+                  _Step(icon: Icons.edit_note, text: 'Préparez votre envoi dans l\'application'),
+                  _Step(icon: Icons.storefront, text: 'Payez en espèces chez un agent NISI\'S'),
+                  _Step(icon: Icons.sms_outlined, text: 'Le bénéficiaire reçoit son code par SMS'),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bandeau bleu NISI'S avec le logo.
+class _BrandHeader extends StatelessWidget {
+  const _BrandHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.of(context).padding.top;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(24, top + 28, 24, 64),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Brand.navy, Brand.navyDark],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
+      ),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: Colors.black.withAlpha(60), blurRadius: 18, offset: const Offset(0, 6))],
+            ),
+            child: const BrandLogo(size: 128),
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'Envoyez de l\'argent en toute confiance',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Préparez votre envoi ici, payez en agence.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white.withAlpha(210), fontSize: 14),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Step extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _Step({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(color: Brand.orange.withAlpha(30), shape: BoxShape.circle),
+            child: Icon(icon, size: 18, color: Brand.orange),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text, style: const TextStyle(color: Brand.navyDark, fontSize: 14))),
+        ],
       ),
     );
   }

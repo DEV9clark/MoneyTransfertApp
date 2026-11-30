@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/models.dart';
 import '../services/api.dart';
+import '../theme/brand.dart';
 import '../widgets/common.dart';
 import '../widgets/pin_pad.dart';
 import 'home_screen.dart';
@@ -313,9 +314,13 @@ class _CodeScaffold extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Column(
               children: [
-                Text(title, textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
+                const BrandLogo(size: 72),
+                const SizedBox(height: 16),
+                Text(title,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall?.copyWith(color: Brand.navy, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
-                Text(subtitle, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
+                Text(subtitle, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: Colors.black54)),
                 const SizedBox(height: 28),
                 child,
               ],

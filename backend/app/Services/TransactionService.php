@@ -31,11 +31,26 @@ class TransactionService
 {
     protected SmsService $smsService;
     protected TariffService $tariffService;
+    protected CountryContact $contacts;
 
-    public function __construct(SmsService $smsService, TariffService $tariffService)
+    public function __construct(SmsService $smsService, TariffService $tariffService, CountryContact $contacts)
     {
         $this->smsService = $smsService;
         $this->tariffService = $tariffService;
+        $this->contacts = $contacts;
+    }
+
+    /**
+     * Numéro de l'agent/admin du pays de l'EXPÉDITEUR (pays du client, à défaut celui de l'agent du guichet).
+     */
+    private function senderContact(Transaction $transaction, ?Client $client): ?string
+    {
+        $country = optional($client)->country;
+        if (!$country && $transaction->created_by) {
+            $country = optional(User::with('countryRef')->find($transaction->created_by))->countryRef;
+        }
+
+        return $this->contacts->phoneFor($country);
     }
 
     /**
@@ -724,7 +739,8 @@ class TransactionService
                     $transaction->currency,
                     (string) $transaction->recipient_name,
                     optional($client->country)->phone_code,
-                    'mt-confirm-' . $transaction->uuid
+                    'mt-confirm-' . $transaction->uuid,
+                    $this->senderContact($transaction, $client)
                 );
             }
         });
@@ -745,7 +761,9 @@ class TransactionService
                 // Indicatif du pays de DESTINATION (et non celui de l'expéditeur).
                 optional($transaction->destinationCountry)->phone_code,
                 // Nouvelle clé à chaque nouveau code (renvoi) ; même clé si l'envoi est rejoué.
-                'mt-wcode-' . $transaction->uuid . '-' . substr((string) $transaction->withdrawal_code_hash, 0, 12)
+                'mt-wcode-' . $transaction->uuid . '-' . substr((string) $transaction->withdrawal_code_hash, 0, 12),
+                // Numéro de l'agent du pays où le bénéficiaire retire l'argent.
+                $this->contacts->phoneFor($transaction->destinationCountry)
             );
 
             $this->smsService->sendWithdrawalCodeWhatsApp(
@@ -772,7 +790,8 @@ class TransactionService
                     $transaction->amount,
                     $transaction->currency,
                     optional($client->country)->phone_code,
-                    'mt-paid-' . $transaction->uuid
+                    'mt-paid-' . $transaction->uuid,
+                    $this->senderContact($transaction, $client)
                 );
             }
         });
@@ -789,7 +808,8 @@ class TransactionService
                     $transaction->total_amount,
                     $transaction->currency,
                     optional($client->country)->phone_code,
-                    'mt-cancel-' . $transaction->uuid
+                    'mt-cancel-' . $transaction->uuid,
+                    $this->senderContact($transaction, $client)
                 );
             }
         });

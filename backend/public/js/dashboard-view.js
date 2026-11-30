@@ -58,14 +58,14 @@ document.addEventListener('DOMContentLoaded', async () => {
                         </span>
                         <span class="block text-xs text-gray-400">${t.client ? t.client.phone : ''}</span>
                     </td>
-                    <td class="px-6 py-4 text-sm text-gray-600 capitalize">${t.type}</td>
+                    <td class="px-6 py-4 text-sm text-gray-600 capitalize hidden sm:table-cell">${t.type}</td>
                     <td class="px-6 py-4 text-sm font-bold text-gray-900 text-right">${formatMoney(t.amount, t.currency)}</td>
                     <td class="px-6 py-4">
                         <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(t.status)}">
                             ${t.status}
                         </span>
                     </td>
-                    <td class="px-6 py-4 text-sm text-gray-500">${new Date(t.created_at).toLocaleDateString('fr-FR')}</td>
+                    <td class="px-6 py-4 text-sm text-gray-500 hidden sm:table-cell">${new Date(t.created_at).toLocaleDateString('fr-FR')}</td>
                     <td class="px-6 py-4 text-sm">${receiptLinks(t)}</td>
                 </tr>
             `;

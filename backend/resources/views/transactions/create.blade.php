@@ -6,13 +6,13 @@
 
 @section('content')
 <div class="max-w-3xl mx-auto">
-    <div class="bg-white rounded-xl shadow-sm overflow-hidden p-8">
+    <div class="bg-white rounded-xl shadow-sm overflow-hidden p-4 sm:p-8">
         <form id="transactionForm">
             <!-- 1. Transaction Type Selector -->
             <div class="mb-8">
                 <label class="block text-gray-700 text-sm font-bold mb-2">{{ __('Select Transaction Type') }}</label>
                 <div class="relative">
-                    <select id="transaction_type" name="type" onchange="toggleTransactionMode()" class="block appearance-none w-full bg-indigo-50 border border-indigo-200 text-indigo-900 py-4 px-4 pr-8 rounded-xl leading-tight focus:outline-none focus:bg-white focus:border-primary font-bold text-lg">
+                    <select id="transaction_type" name="type" onchange="toggleTransactionMode()" class="block appearance-none w-full bg-indigo-50 border border-indigo-200 text-indigo-900 py-3 sm:py-4 px-4 pr-8 rounded-xl leading-tight focus:outline-none focus:bg-white focus:border-primary font-bold text-base sm:text-lg">
                         <option value="send">Send Money (Envoi)</option>
                         <option value="withdraw">Withdraw Money (Retrait)</option>
                         <option value="preorder">Pré-envoi client (paiement en agence)</option>
@@ -169,7 +169,7 @@
 
             <!-- Submit Button -->
             <div class="flex items-center justify-center pt-4 border-t border-gray-100">
-                <button type="submit" id="submit_btn" class="w-full bg-primary hover:bg-indigo-700 text-white font-bold py-4 px-8 rounded-xl focus:outline-none focus:shadow-outline transition-all transform hover:-translate-y-1 shadow-lg text-lg">
+                <button type="submit" id="submit_btn" class="w-full bg-primary hover:bg-primary-600 text-white font-bold py-4 px-8 rounded-xl focus:outline-none focus:shadow-outline transition-all transform hover:-translate-y-1 shadow-lg text-lg">
                     {{ __('Process Transaction') }}
                 </button>
             </div>
@@ -246,7 +246,7 @@
         </div>
         <div class="p-6 bg-gray-50 flex space-x-4">
             <button onclick="closeReceiptModal()" class="w-1/2 bg-gray-200 text-gray-800 font-bold py-3 rounded-xl hover:bg-gray-300 transition">Fermer</button>
-            <a id="receipt_link" href="#" target="_blank" rel="noopener" class="w-1/2 text-center bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700 transition shadow-lg">Imprimer le reçu</a>
+            <a id="receipt_link" href="#" target="_blank" rel="noopener" class="w-1/2 text-center bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-primary-600 transition shadow-lg">Imprimer le reçu</a>
         </div>
     </div>
 </div>
@@ -380,7 +380,7 @@
             document.getElementById('send_mode_section').classList.add('hidden');
             document.getElementById('withdraw_mode_section').classList.remove('hidden');
             btn.innerText = 'Check Code';
-            btn.classList.remove('bg-primary', 'hover:bg-indigo-700');
+            btn.classList.remove('bg-primary', 'hover:bg-primary-600');
             btn.classList.add('bg-yellow-500', 'hover:bg-yellow-600');
         }
     }

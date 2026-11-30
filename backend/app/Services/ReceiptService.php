@@ -68,7 +68,7 @@ class ReceiptService
             'printedBy' => optional(auth()->user())->name,
         ];
 
-        $pdf = Pdf::loadView('receipts.' . $kind, $data)->setPaper('a5', 'portrait');
+        $pdf = Pdf::loadView('receipts.' . $kind, $data)->setPaper('a4', 'landscape'); // client + agence sur la même feuille
 
         return [
             'filename' => ($kind === self::DEPOSIT ? 'recu-envoi-' : 'recu-retrait-') . $transaction->reference . '.pdf',

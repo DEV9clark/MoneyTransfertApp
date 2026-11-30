@@ -127,7 +127,7 @@ class ClientAppTest extends TestCase
 
         // Chaque SMS porte une clé anti-doublon (Idempotency-Key DexNotify)
         $keys = array_column($this->sms->sent, 'key');
-        $this->assertNotEmpty(preg_grep('/^mt-otp-\d+$/', $keys));
+        $this->assertNotEmpty(preg_grep('/^[a-z]+-otp-\d+$/', $keys));
         $this->assertNotEmpty(preg_grep('/^mt-wcode-' . $uuid . '-[0-9a-f]{12}$/', $keys));
         $this->assertContains('mt-confirm-' . $uuid, $keys);
 

@@ -101,48 +101,58 @@ class SmsService
     /**
      * Code de retrait envoyé au BÉNÉFICIAIRE uniquement.
      */
-    public function sendWithdrawalCode(string $phone, string $code, string $reference, float $amount, string $currency, string $senderName, ?string $expiresAt = null, ?string $countryPhoneCode = null, ?string $idempotencyKey = null): array
+    public function sendWithdrawalCode(string $phone, string $code, string $reference, float $amount, string $currency, string $senderName, ?string $expiresAt = null, ?string $countryPhoneCode = null, ?string $idempotencyKey = null, ?string $contact = null): array
     {
         $message = "Vous avez recu " . $this->money($amount, $currency) . " de {$senderName}. "
             . "Ref: {$reference}. Code de retrait: {$code}. "
             . ($expiresAt ? "Valable jusqu'au {$expiresAt}. " : '')
             . "Presentez ce code et votre piece d'identite a l'agent. Ne le communiquez a personne d'autre.";
 
-        return $this->sendSms($phone, $message, $countryPhoneCode, $idempotencyKey);
+        return $this->sendSms($phone, $message . $this->contactLine($contact), $countryPhoneCode, $idempotencyKey);
     }
 
     /**
      * Confirmation d'envoi à l'EXPÉDITEUR (sans le code de retrait).
      */
-    public function sendTransferConfirmation(string $phone, string $reference, float $amount, float $fee, string $currency, string $recipientName, ?string $countryPhoneCode = null, ?string $idempotencyKey = null): array
+    public function sendTransferConfirmation(string $phone, string $reference, float $amount, float $fee, string $currency, string $recipientName, ?string $countryPhoneCode = null, ?string $idempotencyKey = null, ?string $contact = null): array
     {
         $message = "Votre envoi de " . $this->money($amount, $currency) . " a {$recipientName} est enregistre. "
             . "Ref: {$reference}. Frais: " . $this->money($fee, $currency) . ". "
             . "Le code de retrait a ete envoye au beneficiaire. Merci de votre confiance.";
 
-        return $this->sendSms($phone, $message, $countryPhoneCode, $idempotencyKey);
+        return $this->sendSms($phone, $message . $this->contactLine($contact), $countryPhoneCode, $idempotencyKey);
     }
 
     /**
      * Confirmation de paiement (retrait effectué).
      */
-    public function sendPaymentConfirmation(string $phone, string $reference, float $amount, string $currency, ?string $countryPhoneCode = null, ?string $idempotencyKey = null): array
+    public function sendPaymentConfirmation(string $phone, string $reference, float $amount, string $currency, ?string $countryPhoneCode = null, ?string $idempotencyKey = null, ?string $contact = null): array
     {
         $message = "Le transfert Ref: {$reference} de " . $this->money($amount, $currency) . " a ete paye au beneficiaire. "
             . "Merci de votre confiance.";
 
-        return $this->sendSms($phone, $message, $countryPhoneCode, $idempotencyKey);
+        return $this->sendSms($phone, $message . $this->contactLine($contact), $countryPhoneCode, $idempotencyKey);
     }
 
     /**
      * Annulation / expiration : l'expéditeur est informé du remboursement.
      */
-    public function sendCancellationNotice(string $phone, string $reference, float $amount, string $currency, ?string $countryPhoneCode = null, ?string $idempotencyKey = null): array
+    public function sendCancellationNotice(string $phone, string $reference, float $amount, string $currency, ?string $countryPhoneCode = null, ?string $idempotencyKey = null, ?string $contact = null): array
     {
         $message = "Le transfert Ref: {$reference} de " . $this->money($amount, $currency) . " a ete annule. "
             . "Presentez-vous a votre agent pour le remboursement.";
 
-        return $this->sendSms($phone, $message, $countryPhoneCode, $idempotencyKey);
+        return $this->sendSms($phone, $message . $this->contactLine($contact), $countryPhoneCode, $idempotencyKey);
+    }
+
+    /** " Contact NISI'S Transfert : +221 77 123 45 67" (numéro de l'agent du pays concerné). */
+    private function contactLine(?string $contact): string
+    {
+        if (!$contact) {
+            return '';
+        }
+
+        return ' Contact ' . config('transfer.company.name', "NISI'S Transfert") . ' : ' . $contact;
     }
 
     private function money(float $amount, string $currency): string

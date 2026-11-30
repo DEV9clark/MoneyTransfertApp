@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Nisi's Transfer - @yield('title', 'Dashboard')</title>
+    <title>NISI'S Transfert - @yield('title', 'Dashboard')</title>
     
     <!-- Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -15,25 +15,34 @@
     <link href="{{ asset('css/inline-edit.css') }}" rel="stylesheet">
     
     <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        primary: '#4F46E5', // Indigo 600
-                        secondary: '#10B981', // Emerald 500
-                        dark: '#111827', // Gray 900
-                    }
-                }
-            }
-        }
-    </script>
+    @include('partials.brand')
     
     <style>
         body { font-family: 'Inter', sans-serif; }
+
+        /* ---------- Téléphone (< 640 px) ---------- */
+        @media (max-width: 639px) {
+            table th, table td { padding: .6rem .75rem !important; }
+
+            /* Tableaux en cartes : une ligne = une carte, chaque cellule précédée de son intitulé */
+            table.rt thead { display: none; }
+            table.rt, table.rt tbody, table.rt tr { display: block; width: 100%; }
+            table.rt tr { border-bottom: 1px solid #f3f4f6; padding: .5rem 0; }
+            table.rt td { display: flex !important; justify-content: flex-end; align-items: center; gap: .75rem;
+                          padding: .3rem 1rem !important; white-space: normal; text-align: right; }
+            table.rt td::before { content: attr(data-label); flex-shrink: 0; margin-right: auto; text-align: left; font-size: .7rem;
+                                  font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #6b7280; }
+            table.rt td[colspan] { justify-content: center; }
+            table.rt td[colspan]::before { content: none; }
+            .stat-value { font-size: 1.1rem !important; line-height: 1.5rem !important; }
+        }
+        /* Menu latéral : tiroir sur téléphone/tablette, fixe sur ordinateur */
+        @media (max-width: 767px) {
+            #sidebar { position: fixed; inset: 0 auto 0 0; z-index: 50; transform: translateX(-100%); transition: transform .25s ease; }
+            body.sidebar-open #sidebar { transform: translateX(0); }
+            body.sidebar-open #sidebar-overlay { display: block; }
+            body.sidebar-open { overflow: hidden; }
+        }
         .glass-effect {
             background: rgba(255, 255, 255, 0.95);
             backdrop-filter: blur(10px);
@@ -46,38 +55,52 @@
     <div class="flex h-screen overflow-hidden">
         
         <!-- Sidebar -->
-        <aside class="w-64 bg-dark text-white flex-shrink-0 hidden md:flex flex-col transition-all duration-300">
-            <div class="h-16 flex items-center justify-center border-b border-gray-700">
-                <span class="text-xl font-bold tracking-wider">NISI'S <span class="text-primary">TRANSFERT</span></span>
+        <!-- Fond sombre derrière le menu ouvert (téléphone) -->
+        <div id="sidebar-overlay" class="hidden fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden" onclick="toggleSidebar(false)"></div>
+
+        <aside id="sidebar" class="w-72 md:w-64 bg-dark text-white flex-shrink-0 flex flex-col">
+            <div class="h-16 flex items-center justify-between md:justify-center px-4 border-b border-white/10">
+                <a href="{{ url('/dashboard') }}" class="flex items-center gap-2.5 min-w-0">
+                    <img src="{{ asset('images/logo.png') }}" alt="NISI'S Transfert" class="w-9 h-9 flex-shrink-0 rounded-full bg-white p-0.5">
+                    <span class="text-base lg:text-lg font-bold tracking-wide whitespace-nowrap">NISI'S <span class="text-primary">TRANSFERT</span></span>
+                </a>
+                <button type="button" onclick="toggleSidebar(false)" class="md:hidden p-2 text-gray-400 hover:text-white" aria-label="Fermer le menu">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
             </div>
             
-            <nav class="flex-1 px-4 py-6 space-y-2">
-                <a href="{{ url('/dashboard') }}" class="flex items-center px-4 py-3 {{ request()->is('dashboard') ? 'bg-gray-800 text-white' : 'text-gray-400 hover:bg-gray-800 hover:text-white' }} rounded-lg transition-colors">
+            <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
+                <a href="{{ url('/dashboard') }}" class="flex items-center px-4 py-3 {{ request()->is('dashboard') ? 'bg-white/10 text-white border-l-4 border-primary' : 'text-navy-100/80 hover:bg-white/10 hover:text-white border-l-4 border-transparent' }} rounded-lg transition-colors">
                     <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
                     {{ __('Dashboard') }}
                 </a>
-                <a href="{{ url('/clients') }}" class="flex items-center px-4 py-3 {{ request()->is('clients*') ? 'bg-gray-800 text-white' : 'text-gray-400 hover:bg-gray-800 hover:text-white' }} rounded-lg transition-colors">
+                <a href="{{ url('/clients') }}" class="flex items-center px-4 py-3 {{ request()->is('clients*') ? 'bg-white/10 text-white border-l-4 border-primary' : 'text-navy-100/80 hover:bg-white/10 hover:text-white border-l-4 border-transparent' }} rounded-lg transition-colors">
                     <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
                     {{ __('Clients') }}
                 </a>
-                <a href="{{ url('/transactions') }}" class="flex items-center px-4 py-3 {{ request()->is('transactions*') ? 'bg-gray-800 text-white' : 'text-gray-400 hover:bg-gray-800 hover:text-white' }} rounded-lg transition-colors">
+                <a href="{{ url('/transactions') }}" class="flex items-center px-4 py-3 {{ request()->is('transactions*') ? 'bg-white/10 text-white border-l-4 border-primary' : 'text-navy-100/80 hover:bg-white/10 hover:text-white border-l-4 border-transparent' }} rounded-lg transition-colors">
                     <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
                     {{ __('Transactions') }}
                 </a>
                 
                 <!-- Settings Section -->
-                <div class="pt-4 mt-4 border-t border-gray-700">
-                    <p class="px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">{{ __('Settings') }}</p>
-                    <a href="{{ url('/tariffs') }}" class="flex items-center px-4 py-3 {{ request()->is('tariffs*') ? 'bg-gray-800 text-white' : 'text-gray-400 hover:bg-gray-800 hover:text-white' }} rounded-lg transition-colors">
+                <div class="pt-4 mt-4 border-t border-white/10">
+                    <p class="px-4 text-xs font-semibold text-navy-200 uppercase tracking-wider mb-2">{{ __('Settings') }}</p>
+                    <a href="{{ url('/tariffs') }}" class="flex items-center px-4 py-3 {{ request()->is('tariffs*') ? 'bg-white/10 text-white border-l-4 border-primary' : 'text-navy-100/80 hover:bg-white/10 hover:text-white border-l-4 border-transparent' }} rounded-lg transition-colors">
                         <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                         {{ __('Tariffs & Fees') }}
                     </a>
                 </div>
             </nav>
 
-            <div class="p-4 border-t border-gray-700">
+            <div class="p-4 border-t border-white/10">
+                <div class="sm:hidden flex items-center gap-2 mb-4">
+                    <span class="text-xs text-gray-400 uppercase tracking-wider">Langue</span>
+                    <a href="{{ route('lang.switch', 'fr') }}" class="px-3 py-1 rounded text-sm {{ app()->getLocale() == 'fr' ? 'bg-gray-700 text-white' : 'text-gray-400' }}">FR</a>
+                    <a href="{{ route('lang.switch', 'en') }}" class="px-3 py-1 rounded text-sm {{ app()->getLocale() == 'en' ? 'bg-gray-700 text-white' : 'text-gray-400' }}">EN</a>
+                </div>
                 <div class="flex items-center">
-                    <div class="bg-primary rounded-full w-10 h-10 flex items-center justify-center text-white font-bold">A</div>
+                    <div class="bg-primary rounded-full w-10 h-10 flex items-center justify-center text-white font-bold">{{ strtoupper(mb_substr(auth()->user()->name ?? 'A', 0, 1)) }}</div>
                     <div class="ml-3">
                         <p class="text-sm font-medium text-white">{{ auth()->user()->name ?? 'Admin' }}</p>
                         <form action="{{ route('logout') }}" method="POST" class="inline">
@@ -90,21 +113,26 @@
         </aside>
 
         <!-- Main Content -->
-        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50">
+        <main class="flex-1 min-w-0 overflow-x-hidden overflow-y-auto bg-gray-50">
             <!-- Topbar -->
             <header class="bg-white shadow-sm glass-effect sticky top-0 z-30">
-                <div class="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
-                    <h1 class="text-2xl font-bold text-gray-900">@yield('header')</h1>
-                    <div class="flex items-center space-x-4">
-                        <!-- Language Switcher -->
-                        <div class="flex items-center space-x-1 bg-gray-100 rounded-lg p-1">
+                <div class="max-w-7xl mx-auto py-3 sm:py-4 px-3 sm:px-6 lg:px-8 flex justify-between items-center gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <button type="button" onclick="toggleSidebar(true)" class="md:hidden p-2 -ml-1 rounded-lg text-gray-600 hover:bg-gray-100" aria-label="Ouvrir le menu">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                        </button>
+                        <h1 class="text-lg sm:text-2xl font-bold text-gray-900 truncate">@yield('header')</h1>
+                    </div>
+                    <div class="flex items-center gap-1 sm:gap-4 flex-shrink-0">
+                        <!-- Language Switcher (dans le menu sur téléphone) -->
+                        <div class="hidden sm:flex items-center space-x-1 bg-gray-100 rounded-lg p-1">
                             <a href="{{ route('lang.switch', 'en') }}" class="px-2 py-1 text-xs font-medium rounded {{ app()->getLocale() == 'en' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900' }}">EN</a>
                             <a href="{{ route('lang.switch', 'fr') }}" class="px-2 py-1 text-xs font-medium rounded {{ app()->getLocale() == 'fr' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900' }}">FR</a>
                         </div>
 
                         <!-- Currency Selector -->
                         <div class="relative">
-                            <select id="currency_selector" onchange="updateCurrency(this.value)" class="block appearance-none bg-indigo-50 border border-indigo-200 text-indigo-900 py-2 px-3 pr-8 rounded-lg leading-tight focus:outline-none focus:bg-white focus:border-primary font-bold text-sm cursor-pointer">
+                            <select id="currency_selector" onchange="updateCurrency(this.value)" class="block appearance-none bg-indigo-50 border border-indigo-200 text-indigo-900 py-1.5 sm:py-2 px-2 sm:px-3 pr-7 sm:pr-8 rounded-lg leading-tight focus:outline-none focus:bg-white focus:border-primary font-bold text-sm cursor-pointer">
                                 <option value="USD">USD ($)</option>
                                 <option value="EUR">EUR (€)</option>
                                 <option value="XOF">XOF (CFA)</option>
@@ -122,7 +150,7 @@
                             </button>
                             
                             <!-- Notification Dropdown -->
-                            <div id="notification-dropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-lg ring-1 ring-black ring-opacity-5 z-50">
+                            <div id="notification-dropdown" class="hidden fixed sm:absolute left-3 right-3 top-16 sm:left-auto sm:top-auto sm:right-0 mt-0 sm:mt-2 sm:w-80 bg-white rounded-xl shadow-lg ring-1 ring-black ring-opacity-5 z-50">
                                 <div class="px-4 py-3 border-b border-gray-100">
                                     <h3 class="text-sm font-semibold text-gray-900">{{ __('Pending Transfers') }}</h3>
                                 </div>
@@ -135,14 +163,38 @@
                 </div>
             </header>
 
-            <div class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+            <div class="max-w-7xl mx-auto py-4 sm:py-8 px-3 sm:px-6 lg:px-8">
                 @yield('content')
             </div>
         </main>
     </div>
 
+    <!-- Inline Edit JS (chargé avant les scripts des pages, qui l'utilisent) -->
+    <script src="{{ asset('js/inline-edit.js') }}"></script>
     @stack('scripts')
     <script>
+        // Menu latéral en tiroir sur téléphone
+        function toggleSidebar(open) {
+            document.body.classList.toggle('sidebar-open', open);
+        }
+        document.querySelectorAll('#sidebar nav a').forEach(a => a.addEventListener('click', () => toggleSidebar(false)));
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleSidebar(false); });
+
+        // Tableaux "rt" : chaque cellule reçoit l'intitulé de sa colonne (affichage en cartes sur téléphone),
+        // y compris pour les lignes ajoutées ensuite en JavaScript.
+        function labelResponsiveTables() {
+            document.querySelectorAll('table.rt').forEach(table => {
+                const labels = [...table.querySelectorAll('thead th')].map(th => th.textContent.trim());
+                table.querySelectorAll('tbody tr').forEach(tr => {
+                    [...tr.children].forEach((td, i) => {
+                        if (!td.hasAttribute('data-label') && labels[i]) td.setAttribute('data-label', labels[i]);
+                    });
+                });
+            });
+        }
+        labelResponsiveTables();
+        new MutationObserver(labelResponsiveTables).observe(document.body, { childList: true, subtree: true });
+
         // Global Currency State Management
         const RATES = {
             'USD': 1/600,
@@ -309,7 +361,7 @@
                         <hr class="border-gray-200">
                         <div class="flex gap-3">
                             <button onclick="closeModal()" class="flex-1 py-2 px-4 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors">{{ __("Close") }}</button>
-                            <button onclick="confirmWithdraw('${d.reference}')" class="flex-1 py-2 px-4 bg-primary text-white rounded-lg hover:bg-indigo-700 transition-colors">{{ __("Confirm Withdrawal") }}</button>
+                            <button onclick="confirmWithdraw('${d.reference}')" class="flex-1 py-2 px-4 bg-primary text-white rounded-lg hover:bg-primary-600 transition-colors">{{ __("Confirm Withdrawal") }}</button>
                         </div>
                     </div>
                 `;
@@ -363,8 +415,6 @@
         </div>
     </div>
 
-    <!-- Inline Edit JS -->
-    <script src="{{ asset('js/inline-edit.js') }}"></script>
     <script>
         initInlineEdit({
             selector: '.editable-field',

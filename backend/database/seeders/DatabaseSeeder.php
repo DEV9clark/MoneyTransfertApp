@@ -9,8 +9,8 @@ class DatabaseSeeder extends Seeder
     public function run()
     {
         $this->call([
+            CountrySeeder::class, // avant les utilisateurs : ils sont rattachés à un pays
             AdminSeeder::class,
-            CountrySeeder::class,
             TariffSeeder::class,
         ]);
     }

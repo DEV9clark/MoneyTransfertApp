@@ -1,81 +1,72 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Login - Nisi's Transfert</title>
+    <title>Connexion - NISI'S Transfert</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: { sans: ['Inter', 'sans-serif'] },
-                    colors: {
-                        primary: '#4F46E5',
-                        dark: '#111827',
-                    }
-                }
-            }
-        }
-    </script>
+    @include('partials.brand')
     <style>
-        body {
-            background-image: url('https://images.unsplash.com/photo-1639322537228-f710d846310a?q=80&w=2832&auto=format&fit=crop');
-            background-size: cover;
-            background-position: center;
-        }
-        .glass {
-            background: rgba(255, 255, 255, 0.9);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid rgba(255, 255, 255, 0.3);
-        }
+        .brand-panel { background: radial-gradient(circle at 20% 15%, #1A5CA6 0%, #074A90 40%, #04254A 100%); }
     </style>
 </head>
-<body class="h-screen flex items-center justify-center p-4">
+<body class="min-h-screen bg-navy-50 flex items-center justify-center p-4 sm:p-6">
 
-    <div class="glass w-full max-w-md p-8 rounded-2xl shadow-2xl transform transition-all hover:scale-[1.01]">
-        <div class="text-center mb-8">
-            <h1 class="text-3xl font-bold text-gray-900 tracking-tight">NISI'S <span class="text-primary">TRANSFERT</span></h1>
-            <p class="text-gray-500 mt-2 text-sm">{{ __('Welcome back! Please enter your details.') }}</p>
+    <div class="w-full max-w-4xl bg-white rounded-3xl shadow-2xl overflow-hidden grid md:grid-cols-2">
+
+        <!-- Panneau de marque -->
+        <div class="brand-panel text-white px-8 py-10 md:p-12 flex flex-col items-center justify-center text-center">
+            <img src="{{ asset('images/logo.png') }}" alt="NISI'S Transfert"
+                 class="w-28 h-28 md:w-40 md:h-40 rounded-full bg-white p-1 shadow-xl ring-4 ring-white/20">
+            <h1 class="mt-6 text-2xl md:text-3xl font-extrabold tracking-wide">NISI'S <span class="text-primary-400">TRANSFERT</span></h1>
+            <p class="mt-3 text-navy-100 text-sm md:text-base max-w-xs">Confiance &amp; rapidité pour vos transferts d'argent.</p>
+            <div class="hidden md:flex mt-10 gap-6 text-xs text-navy-100">
+                <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-primary"></span>Envois</span>
+                <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-primary"></span>Retraits</span>
+                <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-primary"></span>Reçus</span>
+            </div>
         </div>
 
-        <form id="loginForm" class="space-y-6">
-            <div>
-                <label for="email" class="block text-sm font-medium text-gray-700 mb-1">{{ __('Email') }}</label>
-                <input type="email" id="email" name="email" required 
-                    class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
-                    placeholder="Enter your email" value="admin@example.com"> <!-- Pre-filled for demo -->
+        <!-- Formulaire -->
+        <div class="p-8 md:p-12 flex flex-col justify-center">
+            <div class="mb-8">
+                <div class="w-10 h-1 rounded bg-primary mb-4"></div>
+                <h2 class="text-2xl font-bold text-navy-900">{{ __('Sign In') }}</h2>
+                <p class="text-gray-500 mt-1 text-sm">{{ __('Welcome back! Please enter your details.') }}</p>
             </div>
 
-            <div>
-                <label for="password" class="block text-sm font-medium text-gray-700 mb-1">{{ __('Password') }}</label>
-                <input type="password" id="password" name="password" required 
-                    class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
-                    placeholder="••••••••" value="password">
-            </div>
+            <form id="loginForm" class="space-y-5">
+                <div>
+                    <label for="email" class="block text-sm font-medium text-navy-900 mb-1">{{ __('Email') }}</label>
+                    <input type="email" id="email" name="email" required autocomplete="username"
+                        class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-navy-600 focus:border-transparent outline-none transition-all"
+                        placeholder="agent@nisis-transfert.com">
+                </div>
 
-            <div class="flex items-center justify-between text-sm">
-                <label class="flex items-center text-gray-500 hover:text-gray-700 cursor-pointer">
+                <div>
+                    <label for="password" class="block text-sm font-medium text-navy-900 mb-1">{{ __('Password') }}</label>
+                    <input type="password" id="password" name="password" required autocomplete="current-password"
+                        class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-navy-600 focus:border-transparent outline-none transition-all"
+                        placeholder="••••••••">
+                </div>
+
+                <label class="flex items-center text-sm text-gray-500 hover:text-gray-700 cursor-pointer">
                     <input type="checkbox" class="mr-2 rounded text-primary focus:ring-primary">
                     {{ __('Remember me') }}
                 </label>
-                <a href="#" class="font-medium text-primary hover:text-indigo-600">{{ __('Forgot password?') }}</a>
-            </div>
 
-            <button type="submit" id="submitBtn"
-                class="w-full bg-dark text-white font-bold py-3 px-4 rounded-lg hover:bg-black focus:ring-4 focus: ring-gray-300 transition-all transform hover:-translate-y-0.5">
-                {{ __('Sign In') }}
-            </button>
-        </form>
+                <button type="submit" id="submitBtn"
+                    class="w-full bg-primary text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-primary/30 hover:bg-primary-600 focus:ring-4 focus:ring-primary-200 transition-all transform hover:-translate-y-0.5">
+                    {{ __('Sign In') }}
+                </button>
+            </form>
 
-        <div id="alert" class="hidden mt-4 p-3 rounded-lg text-sm text-center"></div>
+            <div id="alert" class="hidden mt-4 p-3 rounded-lg text-sm text-center"></div>
 
-        <p class="text-center mt-8 text-sm text-gray-500">
-            {{ __('Dont have an account?') }} <a href="#" class="font-bold text-primary hover:text-indigo-600">{{ __('Sign up') }}</a>
-        </p>
+            <p class="text-center mt-8 text-xs text-gray-400">Comptes créés par votre administrateur NISI'S Transfert.</p>
+        </div>
     </div>
 
     <script>

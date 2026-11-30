@@ -2,7 +2,7 @@
     <!-- Indispensable en release : sans cette permission l'APK ne peut pas joindre l'API -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="NISIS Transfert"
+        android:label="NISI’S Transfert"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity

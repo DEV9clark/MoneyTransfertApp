@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../services/api.dart';
 import '../utils/format.dart';
+import '../theme/brand.dart';
 import '../widgets/common.dart';
 import 'send_screen.dart';
 import 'transfer_screen.dart';
@@ -107,7 +108,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(me != null ? 'Bonjour ${me.firstName}' : 'Nisi\'s Transfer'),
+        titleSpacing: 12,
+        title: Row(
+          children: [
+            const BrandLogo(size: 38),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(me != null ? 'Bonjour ${me.firstName}' : "NISI'S Transfert", overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
         actions: [
           PopupMenuButton<String>(
             onSelected: (v) {

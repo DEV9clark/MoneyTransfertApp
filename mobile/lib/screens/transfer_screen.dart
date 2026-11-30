@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../models/models.dart';
 import '../services/api.dart';
 import '../utils/format.dart';
+import '../theme/brand.dart';
 import '../widgets/common.dart';
 import 'receipt_screen.dart';
 
@@ -148,15 +149,20 @@ class _PaymentCodeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final code = t.paymentCode ?? '';
-    return Card(
-      color: scheme.primaryContainer,
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Brand.navy, Brand.navyDark], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [BoxShadow(color: Brand.navy.withAlpha(60), blurRadius: 16, offset: const Offset(0, 6))],
+      ),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            const Text('Code de paiement', style: TextStyle(fontWeight: FontWeight.w600)),
+            Text('CODE DE PAIEMENT',
+                style: TextStyle(color: Colors.white.withAlpha(200), fontWeight: FontWeight.w700, letterSpacing: 1.5, fontSize: 12)),
             const SizedBox(height: 8),
             GestureDetector(
               onLongPress: () {
@@ -165,20 +171,26 @@ class _PaymentCodeCard extends StatelessWidget {
               },
               child: Text(
                 code.split('').join(' '),
-                style: TextStyle(fontSize: 40, fontWeight: FontWeight.bold, letterSpacing: 2, color: scheme.onPrimaryContainer),
+                style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800, letterSpacing: 2, color: Colors.white),
               ),
             ),
             const SizedBox(height: 12),
-            Text('À payer en agence : ${Fmt.money(t.total, t.currency)}',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(color: Brand.orange, borderRadius: BorderRadius.circular(30)),
+              child: Text('À payer en agence : ${Fmt.money(t.total, t.currency)}',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+            ),
+            const SizedBox(height: 12),
             Text(
-              'Montrez ce code à un agent Nisi\'s Transfer et payez en espèces'
+              "Montrez ce code à un agent NISI'S Transfert et payez en espèces"
               '${t.expiresAt != null ? ' avant le ${Fmt.dateTime(t.expiresAt)}' : ''}.',
               textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white.withAlpha(230)),
             ),
             const SizedBox(height: 4),
-            const Text('Munissez-vous de votre pièce d\'identité.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13)),
+            Text('Munissez-vous de votre pièce d\'identité.',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Colors.white.withAlpha(190))),
           ],
         ),
       ),

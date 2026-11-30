@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/home_screen.dart';
+import 'theme/brand.dart';
 import 'screens/welcome_screen.dart';
 import 'services/api.dart';
 
@@ -23,18 +24,10 @@ class MoneyTransferClientApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'NISIS Transfert',
+      title: "NISI'S Transfert",
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF4F46E5)),
-        inputDecorationTheme: InputDecorationTheme(
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          filled: true,
-        ),
-        cardTheme: const CardThemeData(margin: EdgeInsets.symmetric(vertical: 6)),
-      ),
+      theme: Brand.theme(),
       home: const _SessionGate(),
     );
   }

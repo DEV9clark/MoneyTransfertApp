@@ -62,6 +62,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::middleware('admin')->prefix('admin')->group(function () {
         Route::get('/agents', [AgentController::class, 'index']);
         Route::post('/agents', [AgentController::class, 'store']);
+        Route::patch('/agents/{user}', [AgentController::class, 'update']);
         Route::patch('/agents/{user}/status', [AgentController::class, 'updateStatus']);
         Route::post('/agents/{user}/topup', [AgentController::class, 'topup']);
     });

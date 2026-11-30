@@ -87,7 +87,7 @@ class ClientAuthService
         try {
             $this->sms->sendSms(
                 $national,
-                "Votre code de verification Nisi's Transfert : {$code}. Il expire dans "
+                "Votre code de verification " . config('transfer.company.name', "NISI'S Transfert") . " : {$code}. Il expire dans "
                 . (int) config('transfer.client.otp_ttl_minutes', 10) . " minutes. Ne le communiquez a personne.",
                 $country->phone_code,
                 'nt-otp-' . $verification->id

@@ -17,6 +17,7 @@ class User extends Authenticatable
         'password',
         'phone_number',
         'country',
+        'country_id',
         'role',
         'is_active',
     ];
@@ -35,6 +36,11 @@ class User extends Authenticatable
     public function wallet()
     {
         return $this->hasOne(Wallet::class)->where('type', Wallet::TYPE_AGENT);
+    }
+
+    public function countryRef()
+    {
+        return $this->belongsTo(Country::class, 'country_id');
     }
 
     public function isAdmin(): bool

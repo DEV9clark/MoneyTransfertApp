@@ -4,19 +4,22 @@
 <meta charset="utf-8">
 <title>@yield('title')</title>
 <style>
-    @page { margin: 8mm 9mm; }
+    /* Une seule feuille A4 paysage : exemplaire client à gauche, exemplaire agence à droite (2 x A5). */
+    @page { size: A4 landscape; margin: 7mm 6mm; }
     * { box-sizing: border-box; }
     body { font-family: "DejaVu Sans", sans-serif; font-size: 8pt; color: #1a1a1a; margin: 0; }
-    .page { position: relative; }
-    .page-break { page-break-after: always; }
+    .sheet { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .sheet > tbody > tr > td.copy { width: 50%; vertical-align: top; padding: 0 7mm 0 3mm; }
+    .sheet > tbody > tr > td.copy + td.copy { border-left: 1px dashed #777; padding: 0 3mm 0 7mm; }
+    .cut { position: fixed; top: -5mm; left: 0; width: 100%; text-align: center; font-size: 6.5pt; color: #777; }
     .watermark {
-        position: fixed; top: 38%; left: 4%; width: 92%; text-align: center;
-        font-size: 54pt; font-weight: bold; color: #000; opacity: 0.07;
+        position: fixed; top: 40%; left: 0; width: 100%; text-align: center;
+        font-size: 60pt; font-weight: bold; color: #000; opacity: 0.07;
         transform: rotate(-30deg);
     }
     table { width: 100%; border-collapse: collapse; }
     .header td { vertical-align: top; }
-    .company { font-size: 12pt; font-weight: bold; letter-spacing: .3px; }
+    .company { font-size: 12pt; font-weight: bold; letter-spacing: .3px; color: #074A90; }
     .muted { color: #555; }
     .small { font-size: 7.2pt; }
     .copy-label {
@@ -24,7 +27,7 @@
         font-size: 7pt; font-weight: bold; text-transform: uppercase; letter-spacing: .6px;
     }
     .title {
-        margin: 6px 0 4px; padding: 4px 0; border-top: 2px solid #1a1a1a; border-bottom: 2px solid #1a1a1a;
+        margin: 6px 0 4px; padding: 4px 0; border-top: 2px solid #074A90; border-bottom: 2px solid #EB740C;
         text-align: center; font-size: 11.5pt; font-weight: bold; letter-spacing: 1px;
     }
     .meta td { padding: 1px 0; }
@@ -50,46 +53,56 @@
 </style>
 </head>
 <body>
+@if ($isDuplicate)
+    <div class="watermark">DUPLICATA</div>
+@endif
+<div class="cut">&#9986; Découper selon les pointillés &mdash; un exemplaire pour le client, un pour l'agence</div>
+
+<table class="sheet">
+    <tr>
 @foreach (['Exemplaire client', 'Exemplaire agence'] as $copyLabel)
-    <div class="page {{ $loop->last ? '' : 'page-break' }}">
-        @if ($isDuplicate)
-            <div class="watermark">DUPLICATA</div>
-        @endif
-
-        <table class="header">
-            <tr>
-                <td>
-                    <div class="company">{{ $company['name'] }}</div>
-                    <div class="muted small">
-                        {{ $company['address'] }}
-                        @if (!empty($company['phone'])) &middot; Tél. {{ $company['phone'] }} @endif
-                        @if (!empty($company['email'])) &middot; {{ $company['email'] }} @endif
-                    </div>
-                    @if (!empty($company['legal']))
-                        <div class="muted small">{{ $company['legal'] }}</div>
-                    @endif
-                </td>
-                <td style="text-align:right; width: 34%;">
-                    <span class="copy-label">{{ $copyLabel }}</span>
-                    @if ($isDuplicate)
-                        <div class="small" style="margin-top:3px;"><strong>DUPLICATA</strong> (impression n° {{ $printCount }})</div>
-                    @endif
-                </td>
-            </tr>
-        </table>
-
-        @yield('body')
-
-        <div class="footer">
-            <table>
+        <td class="copy">
+            <table class="header">
                 <tr>
-                    <td>Empreinte de contrôle : <strong>{{ $fingerprint }}</strong></td>
-                    <td style="text-align:right;">Imprimé le {{ $printedAt->format('d/m/Y à H:i') }}@if ($printedBy) par {{ $printedBy }}@endif</td>
+                    @if (is_file(public_path('images/logo.png')))
+                    <td style="width: 15mm; padding-right: 3mm;">
+                        <img src="{{ public_path('images/logo.png') }}" alt="" style="width: 14mm; height: 14mm;">
+                    </td>
+                    @endif
+                    <td>
+                        <div class="company">{{ $company['name'] }}</div>
+                        <div class="muted small">
+                            {{ $company['address'] }}
+                            @if (!empty($company['phone'])) &middot; Tél. {{ $company['phone'] }} @endif
+                            @if (!empty($company['email'])) &middot; {{ $company['email'] }} @endif
+                        </div>
+                        @if (!empty($company['legal']))
+                            <div class="muted small">{{ $company['legal'] }}</div>
+                        @endif
+                    </td>
+                    <td style="text-align:right; width: 34%;">
+                        <span class="copy-label">{{ $copyLabel }}</span>
+                        @if ($isDuplicate)
+                            <div class="small" style="margin-top:3px;"><strong>DUPLICATA</strong> (impression n° {{ $printCount }})</div>
+                        @endif
+                    </td>
                 </tr>
             </table>
-            Ce reçu fait foi de l'opération. Toute rature ou surcharge le rend nul. Conservez-le jusqu'à la clôture du transfert.
-        </div>
-    </div>
+
+            @yield('body')
+
+            <div class="footer">
+                <table>
+                    <tr>
+                        <td>Empreinte : <strong>{{ $fingerprint }}</strong></td>
+                        <td style="text-align:right;">Imprimé le {{ $printedAt->format('d/m/Y à H:i') }}@if ($printedBy) par {{ $printedBy }}@endif</td>
+                    </tr>
+                </table>
+                Ce reçu fait foi de l'opération. Toute rature ou surcharge le rend nul.
+            </div>
+        </td>
 @endforeach
+    </tr>
+</table>
 </body>
 </html>

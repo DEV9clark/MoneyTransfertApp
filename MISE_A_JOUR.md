@@ -1,5 +1,25 @@
 # Mise à jour : sécurité, comptabilité et reçus PDF
 
+## Lot du 30/11 : reçu sur une page, contact pays dans les SMS, back-office mobile
+
+```bash
+cd backend && php artisan migrate   # ajoute users.country_id (rempli à partir de la colonne texte "country")
+```
+
+- **Reçus** : l'exemplaire client et l'exemplaire agence tiennent sur **une seule feuille A4 paysage**,
+  séparés par une ligne de découpe.
+- **Numéro de contact dans les SMS** : après chaque opération, le SMS se termine par
+  « Contact NISI'S Transfert : +221 77 … ».
+  - code de retrait (bénéficiaire) : numéro de l'admin du **pays de destination** ;
+  - confirmation, retrait effectué, annulation (expéditeur) : numéro de l'admin du **pays du client**
+    (à défaut, celui de l'agent du guichet).
+  - S'il n'y a pas d'admin actif avec un téléphone dans ce pays, on prend un agent du pays, puis `COMPANY_PHONE`.
+  - Le pays et le téléphone d'un agent ou d'un admin se règlent avec `PATCH /api/admin/agents/{id}`
+    (`country_id`, `phone_number`).
+- **Back-office sur téléphone** : menu en tiroir (bouton ☰), tableaux affichés en cartes,
+  notifications en pleine largeur, choix de la langue dans le menu.
+- Nom uniformisé : **NISI'S Transfert** (web, reçus, SMS, app).
+
 ## SMS : DexNotify (20/11)
 
 Tous les SMS (code de vérification, code de retrait, confirmations) passent désormais par **DexNotify**

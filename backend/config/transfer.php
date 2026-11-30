@@ -59,7 +59,7 @@ return [
 
     // Informations imprimées en en-tête des reçus.
     'company' => [
-        'name' => env('COMPANY_NAME', "Nisi's Transfert"),
+        'name' => env('COMPANY_NAME', "NISI'S Transfert"),
         'address' => env('COMPANY_ADDRESS', 'Dakar, Sénégal'),
         'phone' => env('COMPANY_PHONE', ''),
         'email' => env('COMPANY_EMAIL', ''),
