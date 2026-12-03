@@ -17,9 +17,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function receiptLinks(t) {
         if (t.type !== 'send') return '';
-        let html = `<a href="/transactions/${t.uuid}/receipt/deposit" target="_blank" rel="noopener" class="text-indigo-600 hover:underline mr-3">Envoi</a>`;
+        let html = `<a href="${window.APP_BASE || ''}/transactions/${t.uuid}/receipt/deposit" target="_blank" rel="noopener" class="text-indigo-600 hover:underline mr-3">Envoi</a>`;
         if (t.status === 'completed') {
-            html += `<a href="/transactions/${t.uuid}/receipt/withdrawal" target="_blank" rel="noopener" class="text-green-600 hover:underline">Retrait</a>`;
+            html += `<a href="${window.APP_BASE || ''}/transactions/${t.uuid}/receipt/withdrawal" target="_blank" rel="noopener" class="text-green-600 hover:underline">Retrait</a>`;
         }
         return html;
     }
@@ -87,7 +87,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             // Get current currency from state or localstorage
             const currency = localStorage.getItem('selected_currency') || 'XOF';
 
-            const res = await fetch(`/bo-api/transactions/stats?filter=${filter}&currency=${currency}`, {
+            const res = await fetch(`${window.APP_BASE || ''}/bo-api/transactions/stats?filter=${filter}&currency=${currency}`, {
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',

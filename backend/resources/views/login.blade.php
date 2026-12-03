@@ -103,7 +103,7 @@
                     alert.className = 'mt-4 p-3 rounded-lg text-sm text-center bg-green-100 text-green-800 block';
                     
                     setTimeout(() => {
-                        window.location.href = data.redirect || '/dashboard';
+                        window.location.href = data.redirect || "{{ url('/dashboard') }}";
                     }, 1000);
                 } else {
                     throw new Error(data.message || 'Login failed');

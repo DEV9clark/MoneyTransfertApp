@@ -19,7 +19,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // ============================================
     initInlineEdit({
         selector: '.editable-field',
-        apiEndpoint: '/api/transactions',
+        apiEndpoint: (window.APP_BASE || '') + '/api/transactions',
         method: 'PATCH',
         onSave: (result, id, field, value) => {
             console.log('Transaction mise à jour:', { id, field, value });
@@ -128,7 +128,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     async function fetchStats(filter = 'day') {
         try {
             const currency = localStorage.getItem('selected_currency') || 'USD';
-            const res = await fetch(`/api/transactions/stats?filter=${filter}`);
+            const res = await fetch(`${window.APP_BASE || ''}/api/transactions/stats?filter=${filter}`);
             const data = await res.json();
 
             let totalVolumeRef = 0;

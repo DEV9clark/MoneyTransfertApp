@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script>window.APP_BASE = @json(request()->getBaseUrl());</script>
     <title>NISI'S Transfert - @yield('title', 'Dashboard')</title>
     
     <!-- Fonts -->
@@ -295,7 +296,7 @@
             list.innerHTML = '<p class="px-4 py-3 text-sm text-gray-500">{{ __("Loading...") }}</p>';
             
             try {
-                const res = await fetch('/bo-api/transactions/pending-list');
+                const res = await fetch("{{ url('/bo-api/transactions/pending-list') }}");
                 const data = await res.json();
                 
                 if (!data.data || data.data.length === 0) {
@@ -335,7 +336,7 @@
             content.innerHTML = '<p class="text-gray-500 text-center py-8">{{ __("Loading...") }}</p>';
             
             // Fetch details via verifyCode
-            fetch('/bo-api/transactions/verify', {
+            fetch("{{ url('/bo-api/transactions/verify') }}", {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -396,7 +397,7 @@
 
         async function confirmWithdraw(code) {
             try {
-                const res = await fetch('/bo-api/transactions/withdraw', {
+                const res = await fetch("{{ url('/bo-api/transactions/withdraw') }}", {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -437,7 +438,7 @@
     <script>
         initInlineEdit({
             selector: '.editable-field',
-            apiEndpoint: '/api/transactions'
+            apiEndpoint: "{{ url('/api/transactions') }}"
         });
     </script>
 </body>
