@@ -9,8 +9,10 @@ class Country {
   final String name;
   final String code;
   final String? phoneCode;
+  /// Pays ouvert aux envois et à l'inscription (Paramètres > Pays du back-office).
+  final bool active;
 
-  const Country({required this.id, required this.name, required this.code, this.phoneCode});
+  const Country({required this.id, required this.name, required this.code, this.phoneCode, this.active = true});
 
   String get dialCode => phoneCode == null ? '' : '+${phoneCode!.replaceAll('+', '')}';
 
@@ -19,6 +21,59 @@ class Country {
         name: '${j['name'] ?? ''}',
         code: '${j['code'] ?? ''}',
         phoneCode: j['phone_code']?.toString(),
+        active: j['is_active'] == null || j['is_active'] == true || j['is_active'] == 1,
+      );
+}
+
+/// Type d'un mode de transfert.
+enum ModeKind { cashPickup, mobileMoney, card }
+
+ModeKind _kind(String s) => switch (s) {
+      'mobile_money' => ModeKind.mobileMoney,
+      'card' => ModeKind.card,
+      _ => ModeKind.cashPickup,
+    };
+
+/// Un mode proposé dans un pays : retrait en agence NISI'S, Wave, Orange Money, Free Money…
+class TransferMode {
+  final int id;
+  final String code;
+  final String label;
+  final ModeKind kind;
+  final String provider;
+  final bool needsAccount;
+
+  const TransferMode({
+    required this.id,
+    required this.code,
+    required this.label,
+    required this.kind,
+    required this.provider,
+    required this.needsAccount,
+  });
+
+  factory TransferMode.fromJson(Map<String, dynamic> j) => TransferMode(
+        id: _i(j['id']) ?? 0,
+        code: '${j['code'] ?? ''}',
+        label: '${j['label'] ?? ''}',
+        kind: _kind('${j['kind'] ?? ''}'),
+        provider: '${j['provider'] ?? ''}',
+        needsAccount: j['needs_account'] == true,
+      );
+
+  static TransferMode? maybe(dynamic j) => j is Map<String, dynamic> ? TransferMode.fromJson(j) : null;
+}
+
+/// Modes d'un pays : réception (bénéficiaire) et paiement dans l'app (expéditeur).
+class CountryModes {
+  final List<TransferMode> payout;
+  final List<TransferMode> payin;
+
+  const CountryModes({required this.payout, required this.payin});
+
+  factory CountryModes.fromJson(Map<String, dynamic> j) => CountryModes(
+        payout: ((j['payout'] as List?) ?? const []).map((e) => TransferMode.fromJson(e as Map<String, dynamic>)).toList(),
+        payin: ((j['payin'] as List?) ?? const []).map((e) => TransferMode.fromJson(e as Map<String, dynamic>)).toList(),
       );
 }
 
@@ -28,8 +83,19 @@ class ClientProfile {
   final String phone;
   final int? countryId;
   final String? phoneCode;
+  /// Mode de réception préféré (proposé par défaut quand on m'envoie de l'argent).
+  final TransferMode? payoutMode;
+  final String? payoutAccount;
 
-  const ClientProfile({required this.uuid, required this.name, required this.phone, this.countryId, this.phoneCode});
+  const ClientProfile({
+    required this.uuid,
+    required this.name,
+    required this.phone,
+    this.countryId,
+    this.phoneCode,
+    this.payoutMode,
+    this.payoutAccount,
+  });
 
   String get firstName => name.trim().split(RegExp(r'\s+')).first;
 
@@ -39,6 +105,21 @@ class ClientProfile {
         phone: '${j['phone'] ?? ''}',
         countryId: _i(j['country_id']),
         phoneCode: j['phone_code']?.toString(),
+        payoutMode: TransferMode.maybe(j['payout_mode']),
+        payoutAccount: j['payout_account']?.toString(),
+      );
+}
+
+/// Préférence de réception d'un bénéficiaire qui a un compte NISI'S.
+class RecipientPreference {
+  final TransferMode? mode;
+  final bool usesOtherNumber;
+
+  const RecipientPreference({this.mode, this.usesOtherNumber = false});
+
+  factory RecipientPreference.fromJson(Map<String, dynamic> j) => RecipientPreference(
+        mode: j['has_preference'] == true ? TransferMode.maybe(j['payout_mode']) : null,
+        usesOtherNumber: j['uses_other_number'] == true,
       );
 }
 
@@ -105,6 +186,13 @@ class Transfer {
   final DateTime? paidAt;
   final bool hasDepositReceipt;
   final bool hasWithdrawalReceipt;
+  /// Mode de réception du bénéficiaire et suivi du versement (mobile money).
+  final TransferMode? payoutMode;
+  final String? payoutAccount;
+  final String? payoutStatus; // null | processing | succeeded | failed
+  /// Paiement dans l'app : null | pending | succeeded | failed
+  final String? payinStatus;
+  final String? payinUrl;
 
   const Transfer({
     required this.uuid,
@@ -125,7 +213,15 @@ class Transfer {
     this.paidAt,
     this.hasDepositReceipt = false,
     this.hasWithdrawalReceipt = false,
+    this.payoutMode,
+    this.payoutAccount,
+    this.payoutStatus,
+    this.payinStatus,
+    this.payinUrl,
   });
+
+  bool get isMobileMoney => payoutMode?.needsAccount == true;
+  bool get payinPending => status == TransferStatus.awaitingPayment && payinStatus == 'pending';
 
   factory Transfer.fromJson(Map<String, dynamic> j) => Transfer(
         uuid: '${j['uuid'] ?? ''}',
@@ -146,5 +242,10 @@ class Transfer {
         paidAt: _dt(j['paid_at']),
         hasDepositReceipt: j['has_deposit_receipt'] == true,
         hasWithdrawalReceipt: j['has_withdrawal_receipt'] == true,
+        payoutMode: TransferMode.maybe(j['payout_mode']),
+        payoutAccount: j['payout_account']?.toString(),
+        payoutStatus: j['payout_status']?.toString(),
+        payinStatus: j['payin_status']?.toString(),
+        payinUrl: j['payin_url']?.toString(),
       );
 }

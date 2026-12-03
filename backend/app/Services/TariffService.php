@@ -15,6 +15,9 @@ class TariffService
      * prend donc la tranche inférieure. Au-delà de la dernière tranche plafonnée,
      * l'envoi est refusé au lieu d'être gratuit.
      *
+     * Chaque tranche est soit en valeur fixe (fee_amount), soit en pourcentage
+     * du montant (fee_percent).
+     *
      * @throws TransferException
      */
     public function calculateFee(float $amount, string $type = 'send'): float
@@ -46,6 +49,7 @@ class TariffService
             }
         }
 
-        return round((float) $tariff->fee_amount, 2);
+        // XOF n'a pas de centimes : arrondi à l'unité par défaut (configurable).
+        return round($tariff->computeFee($amount), (int) config('transfer.fee_decimals', 0));
     }
 }

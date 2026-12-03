@@ -27,6 +27,15 @@ class Phone
         return $digits;
     }
 
+    /** Format international "+221771112233" (pour les agrégateurs de paiement). */
+    public static function international(string $phone, ?Country $country = null): string
+    {
+        $national = static::normalize($phone, $country);
+        $code = $country && $country->phone_code ? preg_replace('/\D/', '', $country->phone_code) : '';
+
+        return '+' . $code . $national;
+    }
+
     public static function isPlausible(string $nationalDigits): bool
     {
         return (bool) preg_match('/^\d{7,12}$/', $nationalDigits);

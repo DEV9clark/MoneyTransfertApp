@@ -256,4 +256,39 @@ class ClientAppTest extends TestCase
         $this->postJson('/api/client/transfers', $payload, $this->bearer($token))->assertStatus(201);
         $this->postJson('/api/client/transfers', $payload, $this->bearer($token))->assertStatus(422);
     }
+
+    public function test_inactive_country_is_closed_to_new_transfers_and_signups()
+    {
+        $token = $this->registerClient();
+        $mali = Country::create(['name' => 'Mali', 'code' => 'ML', 'currency' => 'XOF', 'phone_code' => '223', 'is_active' => false]);
+
+        // L'app reçoit tous les pays avec leur statut ; les listes du back-office n'ont que les actifs
+        $this->getJson('/api/client/countries')->assertOk()->assertJsonFragment(['code' => 'ML', 'is_active' => false]);
+        $this->getJson('/api/countries', $this->bearer($this->agentToken('agent@test.com')))
+            ->assertOk()->assertJsonMissing(['code' => 'ML']);
+
+        // Envoi vers un pays désactivé : refusé
+        $this->postJson('/api/client/transfers', [
+            'amount' => 20000, 'destination_country_id' => $mali->id,
+            'recipient_name' => 'Moussa Fall', 'recipient_phone' => '70 00 00 00',
+        ], $this->bearer($token))->assertStatus(422)->assertJsonFragment(['message' => 'Les envois vers Mali sont suspendus.']);
+
+        // Inscription dans un pays désactivé : refusée dès l'envoi de l'OTP
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/client/otp', ['country_id' => $mali->id, 'phone' => '70 11 22 33', 'purpose' => 'register'])
+            ->assertStatus(422);
+
+        // Un client existant d'un pays désactivé garde l'accès (connexion)
+        $this->senegal->update(['is_active' => false]);
+        $this->postJson('/api/client/check', ['country_id' => $this->senegal->id, 'phone' => '+221 77 111 22 33'])
+            ->assertOk()->assertJson(['registered' => true]);
+    }
+
+    public function test_country_contact_phone_overrides_admin_phone_in_sms()
+    {
+        $this->senegal->update(['contact_phone' => '+221 33 800 00 00']);
+        User::where('role', 'admin')->update(['country_id' => $this->senegal->id, 'phone_number' => '771234567']);
+
+        $this->assertSame('+221 33 800 00 00', app(\App\Services\CountryContact::class)->phoneFor($this->senegal->fresh()));
+    }
 }

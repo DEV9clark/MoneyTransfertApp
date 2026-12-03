@@ -206,3 +206,119 @@ Les anciens envois « en attente » restent retirables avec leur ancien code : l
 - Pas de conversion de devises : un transfert en XOF ne peut être payé que par un agent dont le portefeuille est en XOF.
 - Les commissions vont entièrement à la société : il n'y a pas de partage avec les agents.
 - Pas d'écran d'administration web pour les agents et les rechargements (l'API est prête).
+
+## Lot 6 — Tarifs : valeur fixe ou pourcentage
+
+Chaque tranche (montant min → max) choisit son mode de frais :
+- **Valeur fixe** : frais = montant saisi en XOF (comportement existant, inchangé).
+- **Pourcentage** : frais = montant envoyé × % / 100 (ex. 1,5 %), arrondi à l'unité (`TRANSFER_FEE_DECIMALS`, 0 par défaut).
+
+Pour un pourcentage unique sur tous les montants : une seule tranche de 1 à vide (∞) en mode %.
+On peut aussi mélanger : fixe pour les petits montants, % au-delà.
+
+Après mise à jour : `docker compose exec app php artisan migrate` (ajoute `fee_type` et `fee_percent` à `tariffs`, les tranches existantes restent en valeur fixe).
+Tests : `tests/Feature/TariffModesTest.php`.
+
+## Lot 7 — Paramétrage des pays
+
+Nouveau menu **Paramètres > Pays** (`/settings/countries`) : consultation pour tous, modification réservée aux admins.
+- Ajouter / modifier un pays : nom, code ISO (2 lettres), devise (3 lettres), indicatif téléphonique.
+- **Activer / désactiver** : un pays inactif n'est plus proposé comme destination (back-office et app) ni à l'inscription.
+  Les clients existants de ce pays peuvent toujours se connecter.
+- **Contact SMS** (facultatif) : numéro communiqué aux clients du pays après une transaction.
+  Vide = automatique (admin du pays, puis agent actif, puis numéro de la société).
+- Suppression refusée si le pays est déjà utilisé (agents, clients, transactions) : il faut le désactiver.
+- Chaque modification est tracée dans le journal d'audit.
+
+Après mise à jour : `docker compose exec app php artisan migrate`. App mobile : relancer `flutter run` (filtre des destinations actives).
+Tests : `tests/Feature/CountrySettingsTest.php` + 2 tests dans `ClientAppTest.php`.
+
+## Lot 8 — Profil utilisateur et affectation des pays
+
+**Mon profil** (`/profile`, lien sous le nom en bas du menu) — pour tout utilisateur :
+- modifier son nom et son téléphone (unique entre utilisateurs) ;
+- changer son mot de passe (mot de passe actuel exigé, 8 caractères minimum) : les autres appareils (app) sont déconnectés.
+- Le rôle, le pays et l'e-mail restent gérés par l'admin.
+
+**Paramètres > Utilisateurs** (`/settings/users`, admin uniquement) :
+- liste filtrable par pays (dont « Sans pays ») et par rôle, bandeau des utilisateurs sans pays ;
+- **affectation du pays directement dans la liste** (menu déroulant par ligne, enregistrement immédiat) ;
+- ajouter / modifier un utilisateur : nom, e-mail, téléphone, rôle, pays, nouveau mot de passe (facultatif) ;
+- recharger le portefeuille, activer / désactiver.
+- Garde-fous : un admin ne peut ni se retirer le rôle admin ni se désactiver ; il reste toujours au moins un admin actif.
+- Rappel : l'admin affecté à un pays fournit le numéro de contact des SMS de ce pays (sauf contact défini dans Paramètres > Pays).
+
+Pas de migration. Tests : `tests/Feature/UserProfileTest.php`.
+
+## Lot 9 — Paramètres réservés à l'admin + historique complet des transactions
+
+**Droits** : Tarifs & frais, Pays et Utilisateurs (dont l'affectation des pays) sont réservés à l'admin.
+La section « Paramètres » n'apparaît plus dans le menu d'un agent et ces pages lui renvoient 403.
+Les agents obtiennent toujours les frais d'un envoi automatiquement (calcul côté serveur).
+
+**Historique des transactions** (`/transactions/history`) — bouton « Voir tout » du tableau de bord + lien « Historique » dans le menu :
+- recherche : référence, code de paiement, nom ou téléphone (client ou bénéficiaire) ;
+- filtres : période (du / au), statut, type, pays de destination, canal (agence / app client), agent (admin) ;
+- totaux de la sélection (nombre, montant, frais), pagination 25 / 50 / 100, liens vers les reçus ;
+- **export CSV** (Excel) avec les mêmes filtres ;
+- un agent ne voit que ses transactions ; l'admin voit tout et le nom de l'agent (envoi / paiement).
+- Sur mobile, les filtres se replient derrière le bouton « Filtres ».
+
+Pas de migration. Tests : `tests/Feature/TransactionListTest.php` (+ WebPagesTest et CountrySettingsTest mis à jour).
+
+## Lot 10 — Modes de transfert : NISI'S Direct + Bictorys + FeexPay
+
+### Principe
+Chaque **pays** propose des **modes** (Paramètres > Modes de transfert, admin) :
+- **Réception** : comment le bénéficiaire reçoit l'argent dans ce pays
+  (retrait en agence NISI'S Direct, Wave, Orange Money, Free Money (Mixx), MTN, Moov…).
+- **Paiement in-app** : comment un client de ce pays paie son envoi depuis l'application
+  (mobile money ou carte), au lieu de passer en agence avec le code de paiement (toujours possible).
+
+Chaque mode passe par un **connecteur** :
+| Connecteur | Rôle | Réseaux par défaut |
+|---|---|---|
+| NISI'S Direct | agences (existant) : code de paiement, code de retrait | tous les pays |
+| Bictorys | encaissement + versement | SN : Wave, Orange Money, carte · CI : Wave, Orange, MTN, carte · ML : Orange |
+| FeexPay | encaissement + versement | SN : Free Money (Mixx) · CI : Moov · BF, TG, BJ · CG : MTN (XAF) |
+
+### Parcours
+1. **Inscription / Paramètres (app)** : le client choisit son mode de réception préféré (« Recevoir mon argent »), avec son numéro.
+2. **Envoi (app ou guichet)** : selon le pays du bénéficiaire, l'app propose ses modes. Si le bénéficiaire a un compte
+   NISI'S, son choix est présélectionné (« Son choix ») et son numéro de portefeuille utilisé sans être affiché.
+3. **Paiement** : « Payer maintenant » (Wave, Orange Money, Free Money, carte… selon le pays de l'expéditeur) ou en agence.
+4. **Versement** : mobile money → versé automatiquement, le bénéficiaire est prévenu par SMS (sans code) ;
+   NISI'S Direct → code de retrait par SMS (inchangé).
+5. **Échec de versement** : visible dans Paramètres > Modes de transfert (« Versements à traiter ») :
+   Relancer, ou « Retrait agence » (passage en NISI'S Direct + nouveau code par SMS).
+
+### Comptabilité
+Un portefeuille par agrégateur (wallets.type = provider) joue le rôle d'un agent automatique :
+débité du total à l'encaissement in-app, crédité du montant au versement ; les frais vont en commissions comme avant.
+
+### Sécurité
+- Clés uniquement dans `backend/.env` (voir `.env.example`), jamais dans git.
+- Webhooks : `POST /api/webhooks/payments/bictorys` (X-Secret-Key + signature HMAC si envoyée)
+  et `/api/webhooks/payments/feexpay` (statut toujours revérifié auprès de l'API FeexPay).
+- Pas de double financement / double versement (verrous + clés d'idempotence) ; pas d'annulation ni de retrait
+  en agence pendant un versement mobile money ; paiement reçu sur un envoi expiré → journal d'audit « remboursement à faire ».
+
+### À faire de votre côté
+1. `docker compose exec app php artisan migrate` (crée les modes par défaut des pays existants).
+2. Clés sandbox dans `backend/.env` : BICTORYS_API_KEY, BICTORYS_PRIVATE_KEY (liée à l'IP du serveur),
+   BICTORYS_MERCHANT_SECRET_CODE, BICTORYS_WEBHOOK_SECRET ; FEEXPAY_API_KEY, FEEXPAY_SHOP_ID.
+3. Déclarer les URL de webhook dans les tableaux de bord Bictorys et FeexPay (URL publique : ngrok en test).
+4. **FeexPay (API v2)** : rien à configurer pour les chemins. Le connecteur suit la doc v2 :
+   production `https://api-v2.feexpay.me`, sandbox `https://sandbox-api.feexpay.me` (choisi automatiquement
+   selon la clé `test_key_…` / `fp_…`) ; versement `/api/payouts/public/{réseau}` (free_sn, wave_sn, orange_sn…,
+   `togo` et `transfer/global` avec champ network) ; statut des versements `/api/payouts/status/public/{ref}`.
+   - Activer la **signature HMAC** du webhook dans le tableau de bord FeexPay et copier le secret `fxp_whsec_…`
+     dans `FEEXPAY_WEBHOOK_SECRET`.
+   - Déclarer l'**IP du serveur** dans « Liste IP » du tableau de bord FeexPay (obligatoire pour les versements).
+   - Planificateur : `* * * * * php artisan schedule:run` (vérifie les versements en cours toutes les 5 min,
+     obligatoire chez FeexPay qui répond toujours PENDING au lancement).
+   - Sandbox : le résultat dépend des 2 derniers chiffres du numéro (00 = succès, 01 = échec, 05 = en attente puis succès) ;
+     alimenter le canal par un encaissement avant de tester un versement (sinon « Low Balance »).
+5. App : `flutter pub get` (nouveau paquet `url_launcher`) puis `flutter run`.
+
+Tests : `tests/Feature/TransferModesTest.php` (10 tests, agrégateurs simulés).

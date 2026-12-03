@@ -5,7 +5,11 @@ namespace App\Http\Controllers\Api\Client;
 use App\Exceptions\TransferException;
 use App\Http\Controllers\Controller;
 use App\Models\Country;
+use App\Models\Client;
 use App\Models\Transaction;
+use App\Models\TransferMode;
+use App\Services\Payments\PaymentService;
+use App\Support\Phone;
 use App\Services\ReceiptService;
 use App\Services\TariffService;
 use App\Services\TransactionService;
@@ -27,7 +31,50 @@ class TransferController extends Controller
 
     public function countries()
     {
-        return response()->json(Country::orderBy('name')->get(['id', 'name', 'code', 'currency', 'phone_code']));
+        // Tous les pays (un client d'un pays désactivé doit pouvoir se connecter) ; l'app
+        // ne propose comme destination / inscription que ceux où is_active = true.
+        return response()->json(Country::orderByDesc('is_active')->orderBy('name')->get(Country::PUBLIC_FIELDS));
+    }
+
+    /**
+     * Modes d'un pays : « payout » = comment le bénéficiaire reçoit, « payin » = comment payer dans l'app.
+     * Public : utilisé aussi à l'inscription (choix du mode de réception préféré).
+     */
+    public function modes(Country $country)
+    {
+        return response()->json([
+            'country_id' => $country->id,
+            'payout' => TransferMode::where('country_id', $country->id)->payout()->get()->map->toApiArray()->values(),
+            'payin' => TransferMode::where('country_id', $country->id)->payin()->get()->map->toApiArray()->values(),
+        ]);
+    }
+
+    /**
+     * Le bénéficiaire a-t-il un compte NISI'S avec un mode de réception préféré ?
+     * On ne renvoie jamais son numéro de portefeuille, seulement le mode.
+     */
+    public function recipientPreference(Request $request)
+    {
+        $data = $request->validate([
+            'country_id' => 'required|exists:countries,id',
+            'phone' => 'required|string|max:20',
+        ]);
+        $country = Country::find($data['country_id']);
+        $recipient = Client::where('phone', Phone::normalize($data['phone'], $country))
+            ->where('country_id', $country->id)->whereNotNull('payout_mode_id')->with('payoutMode')->first();
+        $mode = optional($recipient)->payoutMode;
+
+        if (!$mode || !$mode->is_active || !$mode->payout_enabled) {
+            return response()->json(['has_preference' => false]);
+        }
+
+        return response()->json([
+            'has_preference' => true,
+            'payout_mode' => $mode->toApiArray(),
+            // Le numéro enregistré est différent de celui saisi : il sera utilisé sans être affiché.
+            'uses_other_number' => $recipient->payout_account !== null
+                && $recipient->payout_account !== Phone::normalize($data['phone'], $country),
+        ]);
     }
 
     public function quote(Request $request, TariffService $tariffs)
@@ -74,23 +121,57 @@ class TransferController extends Controller
             'destination_country_id' => 'required|exists:countries,id',
             'recipient_name' => 'required|string|min:2|max:255',
             'recipient_phone' => 'required|string|max:20',
+            'payout_mode_id' => 'nullable|integer|exists:transfer_modes,id',
+            'payout_account' => 'nullable|string|max:20',
         ]);
 
         return $this->handle(function () use ($request, $data) {
             $tx = $this->transactions->createPreorder($request->user(), $data);
 
             return response()->json([
-                'message' => "Envoi préparé. Présentez le code {$tx->payment_code} à un agent pour payer.",
+                'message' => "Envoi préparé. Payez-le dans l'application ou présentez le code {$tx->payment_code} à un agent.",
                 'data' => $tx->toClientArray(),
             ], 201);
         });
     }
 
-    public function show(Request $request, Transaction $transaction)
+    public function show(Request $request, Transaction $transaction, PaymentService $payments)
     {
         $this->authorizeOwner($request, $transaction);
 
-        return response()->json(['data' => $transaction->toClientArray()]);
+        // Paiement in-app en attente : on interroge l'agrégateur (le webhook peut tarder).
+        if ($transaction->payin_status === 'pending') {
+            try {
+                $transaction = $payments->refreshPayin($transaction);
+            } catch (\Throwable $e) {
+                Log::warning('[Client\\TransferController] statut paiement indisponible', ['id' => $transaction->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return response()->json(['data' => $transaction->fresh()->toClientArray()]);
+    }
+
+    /** Paiement du pré-envoi dans l'application (mobile money ou carte via Bictorys / FeexPay). */
+    public function pay(Request $request, Transaction $transaction, PaymentService $payments)
+    {
+        $this->authorizeOwner($request, $transaction);
+        $data = $request->validate([
+            'payin_mode_id' => 'required|integer|exists:transfer_modes,id',
+            'phone' => 'nullable|string|max:20',
+        ]);
+
+        return $this->handle(function () use ($request, $transaction, $data, $payments) {
+            $client = $request->user();
+            $mode = TransferMode::findOrFail($data['payin_mode_id']);
+            [$tx, $message] = $payments->startPayin($client, $transaction, $mode, $data['phone'] ?? $client->phone);
+
+            return response()->json([
+                'message' => $tx->status === Transaction::STATUS_AWAITING_PAYMENT
+                    ? ($message ?: 'Paiement demandé. Validez-le sur votre téléphone.')
+                    : 'Paiement reçu. Le bénéficiaire est prévenu.',
+                'data' => $tx->toClientArray(),
+            ]);
+        });
     }
 
     public function cancel(Request $request, Transaction $transaction)

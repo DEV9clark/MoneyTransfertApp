@@ -6,7 +6,8 @@ use App\Models\Country;
 use App\Models\User;
 
 /**
- * Numéro à communiquer aux clients d'un pays : celui de l'admin de ce pays
+ * Numéro à communiquer aux clients d'un pays : celui paramétré sur le pays (Paramètres > Pays),
+ * sinon celui de l'admin de ce pays
  * (Client->pays = Admin->pays), sinon d'un agent actif du pays, sinon le numéro de la société.
  */
 class CountryContact
@@ -22,7 +23,9 @@ class CountryContact
         }
 
         $phone = null;
-        if ($country) {
+        if ($country && $country->contact_phone) {
+            $phone = $this->format($country->contact_phone, $country);
+        } elseif ($country) {
             foreach (['admin', 'agent'] as $role) {
                 $user = User::where('country_id', $country->id)
                     ->where('role', $role)

@@ -67,7 +67,9 @@
     <div class="bg-white rounded-xl shadow-sm overflow-hidden mb-8">
         <div class="px-4 sm:px-6 py-4 border-b border-gray-100 flex flex-wrap gap-2 justify-between items-center">
             <h2 class="text-lg font-semibold text-gray-800">{{ __('Recent Transactions') }}</h2>
-            <button class="text-sm text-primary hover:text-indigo-800 font-medium">{{ __('See All') }}</button>
+            <a href="{{ route('transactions.index') }}" class="text-sm text-primary hover:text-primary-700 font-medium inline-flex items-center gap-1">{{ __('See All') }}
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </a>
         </div>
         <div class="overflow-x-auto">
             <table class="rt w-full whitespace-nowrap">

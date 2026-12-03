@@ -54,6 +54,19 @@ class Transaction extends Model
         'total_amount',
         'destination',
         'destination_country_id',
+        'payout_mode_id',
+        'payout_provider',
+        'payout_channel',
+        'payout_account',
+        'payout_status',
+        'payout_reference',
+        'payout_error',
+        'payout_attempts',
+        'payin_provider',
+        'payin_channel',
+        'payin_reference',
+        'payin_status',
+        'payin_url',
         'recipient_name',
         'recipient_phone',
         'sender_id_type',
@@ -94,6 +107,17 @@ class Transaction extends Model
         return $this->belongsTo(Wallet::class, 'payout_wallet_id');
     }
 
+    public function payoutMode()
+    {
+        return $this->belongsTo(TransferMode::class, 'payout_mode_id');
+    }
+
+    /** Envoi versé automatiquement sur un portefeuille mobile money (et non retiré en agence). */
+    public function isMobileMoneyPayout(): bool
+    {
+        return $this->payoutMode !== null && $this->payoutMode->needsAccount();
+    }
+
     public function client()
     {
         return $this->belongsTo(Client::class);
@@ -124,7 +148,7 @@ class Transaction extends Model
      */
     public function toClientArray(): array
     {
-        $this->loadMissing('destinationCountry');
+        $this->loadMissing(['destinationCountry', 'payoutMode']);
 
         return [
             'uuid' => $this->uuid,
@@ -147,6 +171,12 @@ class Transaction extends Model
             'cancelled_at' => optional($this->cancelled_at)->toIso8601String(),
             'has_deposit_receipt' => $this->sender_receipt_number !== null,
             'has_withdrawal_receipt' => $this->status === self::STATUS_COMPLETED,
+            // Mode de réception choisi + suivi du versement / du paiement in-app
+            'payout_mode' => $this->payoutMode ? $this->payoutMode->toApiArray() : null,
+            'payout_account' => $this->payout_account,
+            'payout_status' => $this->payout_status,
+            'payin_status' => $this->payin_status,
+            'payin_url' => $this->status === self::STATUS_AWAITING_PAYMENT ? $this->payin_url : null,
         ];
     }
 

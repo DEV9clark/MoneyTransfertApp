@@ -17,6 +17,8 @@ class Kernel extends ConsoleKernel
     {
         // Expire et rembourse les envois non retirés dans le délai (cron : * * * * * php artisan schedule:run)
         $schedule->command('transfers:expire')->hourly()->withoutOverlapping();
+        // Statut des versements mobile money en cours (si un webhook n'arrive pas)
+        $schedule->command('payments:check-payouts')->everyFiveMinutes()->withoutOverlapping();
     }
 
     /**

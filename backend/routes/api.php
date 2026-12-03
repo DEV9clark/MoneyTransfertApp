@@ -65,6 +65,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::patch('/agents/{user}', [AgentController::class, 'update']);
         Route::patch('/agents/{user}/status', [AgentController::class, 'updateStatus']);
         Route::post('/agents/{user}/topup', [AgentController::class, 'topup']);
+        Route::post('/transactions/{transaction:uuid}/payout/retry', [\App\Http\Controllers\Admin\TransferModeController::class, 'retryPayout']);
+        Route::post('/transactions/{transaction:uuid}/payout/to-cash', [\App\Http\Controllers\Admin\TransferModeController::class, 'switchToCash']);
     });
 });
 
@@ -77,6 +79,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 */
 Route::prefix('client')->group(function () {
     Route::get('/countries', [ClientTransferController::class, 'countries']);
+    Route::get('/countries/{country}/modes', [ClientTransferController::class, 'modes']);
 
     Route::middleware('throttle:client-auth')->group(function () {
         Route::post('/check', [ClientAuthController::class, 'check']);
@@ -94,11 +97,18 @@ Route::prefix('client')->group(function () {
 
         Route::post('/quote', [ClientTransferController::class, 'quote']);
         Route::get('/beneficiaries', [ClientTransferController::class, 'beneficiaries']);
+        Route::get('/recipient-preference', [ClientTransferController::class, 'recipientPreference'])->middleware('throttle:30,1');
         Route::get('/transfers', [ClientTransferController::class, 'index']);
         Route::post('/transfers', [ClientTransferController::class, 'store'])->middleware('throttle:10,1');
         Route::get('/transfers/{transaction:uuid}', [ClientTransferController::class, 'show']);
         Route::post('/transfers/{transaction:uuid}/cancel', [ClientTransferController::class, 'cancel']);
+        Route::post('/transfers/{transaction:uuid}/pay', [ClientTransferController::class, 'pay'])->middleware('throttle:6,1');
         Route::get('/transfers/{transaction:uuid}/receipt/{kind}', [ClientTransferController::class, 'receipt'])
             ->where('kind', 'deposit|withdrawal');
     });
 });
+
+// Webhooks des agrégateurs de paiement (Bictorys, FeexPay) : authentifiés par secret / signature.
+Route::post('/webhooks/payments/{provider}', [\App\Http\Controllers\Api\PaymentWebhookController::class, 'handle'])
+    ->where('provider', 'bictorys|feexpay')
+    ->middleware('throttle:120,1');

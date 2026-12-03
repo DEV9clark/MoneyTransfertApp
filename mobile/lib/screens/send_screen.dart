@@ -6,9 +6,10 @@ import '../models/models.dart';
 import '../services/api.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/mode_picker.dart';
 import 'transfer_screen.dart';
 
-/// Préparation d'un envoi en un seul écran : à qui, combien, et c'est tout.
+/// Préparation d'un envoi en un seul écran : à qui, comment il reçoit, combien.
 class SendScreen extends StatefulWidget {
   const SendScreen({super.key});
 
@@ -22,6 +23,14 @@ class _SendScreenState extends State<SendScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _amount = TextEditingController();
+  final _account = TextEditingController();
+
+  // Modes de réception du pays du bénéficiaire (NISI'S Direct, Wave, Orange Money…)
+  List<TransferMode> _modes = [];
+  TransferMode? _mode;
+  bool _loadingModes = false;
+  RecipientPreference? _pref;
+  Timer? _prefDebounce;
 
   List<Country> _countries = [];
   List<Beneficiary> _recent = [];
@@ -39,16 +48,75 @@ class _SendScreenState extends State<SendScreen> {
   void initState() {
     super.initState();
     _amount.addListener(_onAmountChanged);
+    _phone.addListener(_onPhoneChanged);
     _load();
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
+    _prefDebounce?.cancel();
     _name.dispose();
     _phone.dispose();
     _amount.dispose();
+    _account.dispose();
     super.dispose();
+  }
+
+  /// Charge les modes du pays choisi et pré-sélectionne la préférence du bénéficiaire, sinon le premier.
+  Future<void> _loadModes() async {
+    final countryId = _countryId;
+    if (countryId == null) return;
+    setState(() => _loadingModes = true);
+    try {
+      final modes = await _api.modes(countryId);
+      if (!mounted || countryId != _countryId) return;
+      setState(() {
+        _modes = modes.payout;
+        _mode = _modes.where((m) => m.id == _pref?.mode?.id).firstOrNull
+            ?? _modes.where((m) => m.id == _mode?.id).firstOrNull
+            ?? (_modes.isNotEmpty ? _modes.first : null);
+      });
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _loadingModes = false);
+    }
+  }
+
+  void _onCountryChanged(int? id) {
+    setState(() {
+      _countryId = id;
+      _pref = null;
+      _modes = [];
+      _mode = null;
+    });
+    _loadModes();
+    _onPhoneChanged();
+  }
+
+  /// Le bénéficiaire a peut-être un compte NISI'S avec un mode de réception préféré.
+  void _onPhoneChanged() {
+    _prefDebounce?.cancel();
+    final digits = _phone.text.replaceAll(RegExp(r'\D'), '');
+    final countryId = _countryId;
+    if (digits.length < 7 || countryId == null) {
+      if (_pref != null) setState(() => _pref = null);
+      return;
+    }
+    _prefDebounce = Timer(const Duration(milliseconds: 600), () async {
+      try {
+        final pref = await _api.recipientPreference(countryId, digits);
+        if (!mounted || countryId != _countryId) return;
+        setState(() {
+          _pref = pref;
+          final match = _modes.where((m) => m.id == pref.mode?.id).firstOrNull;
+          if (match != null) _mode = match;
+        });
+      } catch (_) {
+        // Simple confort : on ignore les erreurs de cette vérification.
+      }
+    });
   }
 
   Future<void> _load() async {
@@ -56,10 +124,15 @@ class _SendScreenState extends State<SendScreen> {
       final results = await Future.wait([_api.countries(), _api.beneficiaries()]);
       if (!mounted) return;
       setState(() {
-        _countries = results[0] as List<Country>;
-        _recent = results[1] as List<Beneficiary>;
-        _countryId = _api.me?.countryId ?? (_countries.isNotEmpty ? _countries.first.id : null);
+        // Seuls les pays actifs sont proposés comme destination.
+        _countries = (results[0] as List<Country>).where((c) => c.active).toList();
+        _recent = (results[1] as List<Beneficiary>)
+            .where((b) => _countries.any((c) => c.id == b.countryId))
+            .toList();
+        final mine = _api.me?.countryId;
+        _countryId = _countries.any((c) => c.id == mine) ? mine : (_countries.isNotEmpty ? _countries.first.id : null);
       });
+      await _loadModes();
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -75,12 +148,19 @@ class _SendScreenState extends State<SendScreen> {
   }
 
   void _pick(Beneficiary b) {
+    final changedCountry = b.countryId != null && b.countryId != _countryId;
     setState(() {
       _name.text = b.name;
-      _phone.text = b.phone;
       if (b.countryId != null) _countryId = b.countryId;
+      if (changedCountry) _modes = [];
     });
+    if (changedCountry) _loadModes();
+    _phone.text = b.phone; // déclenche la recherche de sa préférence
   }
+
+  /// Le numéro du compte mobile money est celui enregistré par le bénéficiaire (non affiché).
+  bool get _usesRecipientNumber =>
+      _mode != null && _pref?.mode?.id == _mode!.id && _pref!.usesOtherNumber && _account.text.trim().isEmpty;
 
   void _onAmountChanged() {
     _debounce?.cancel();
@@ -140,10 +220,15 @@ class _SendScreenState extends State<SendScreen> {
             InfoRow('À', _name.text.trim()),
             InfoRow('Téléphone', '${_country?.dialCode ?? ''} ${_phone.text.trim()}'),
             InfoRow('Pays', _country?.name ?? ''),
+            if (_mode != null) InfoRow('Reçoit par', _mode!.label),
+            if (_mode?.needsAccount == true)
+              InfoRow('Numéro ${_mode!.label}', _usesRecipientNumber
+                  ? 'Numéro enregistré par le bénéficiaire'
+                  : (_account.text.trim().isNotEmpty ? _account.text.trim() : _phone.text.trim())),
             const Divider(),
             InfoRow('Montant envoyé', Fmt.money(quote.amount, quote.currency)),
             InfoRow('Frais', Fmt.money(quote.fee, quote.currency)),
-            InfoRow('À payer en agence', Fmt.money(quote.total, quote.currency), strong: true),
+            InfoRow('Total à payer', Fmt.money(quote.total, quote.currency), strong: true),
             const SizedBox(height: 16),
             PrimaryButton(label: 'Confirmer', icon: Icons.check, onPressed: () => Navigator.pop(ctx, true)),
           ],
@@ -159,6 +244,8 @@ class _SendScreenState extends State<SendScreen> {
         destinationCountryId: _countryId!,
         recipientName: _name.text,
         recipientPhone: _phone.text,
+        payoutModeId: _mode?.id,
+        payoutAccount: _mode?.needsAccount == true ? _account.text : null,
       );
       if (!mounted) return;
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => TransferScreen(uuid: t.uuid, initial: t)));
@@ -204,7 +291,7 @@ class _SendScreenState extends State<SendScreen> {
                     countries: _countries,
                     value: _countryId,
                     label: 'Pays du bénéficiaire',
-                    onChanged: (v) => setState(() => _countryId = v),
+                    onChanged: _onCountryChanged,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -222,7 +309,7 @@ class _SendScreenState extends State<SendScreen> {
                     keyboardType: TextInputType.phone,
                     decoration: InputDecoration(
                       labelText: 'Téléphone',
-                      helperText: 'Il recevra le code de retrait par SMS',
+                      helperText: 'Il sera prévenu par SMS',
                       prefixText: _country != null ? '${_country!.dialCode} ' : null,
                     ),
                     validator: (v) {
@@ -230,6 +317,38 @@ class _SendScreenState extends State<SendScreen> {
                       return d.length < 7 || d.length > 15 ? 'Numéro invalide' : null;
                     },
                   ),
+                  const SizedBox(height: 24),
+                  const Text('Comment reçoit-il l\'argent ?', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  if (_loadingModes)
+                    const LinearProgressIndicator()
+                  else if (_modes.isEmpty)
+                    const Text('Aucun mode de réception disponible pour ce pays.')
+                  else
+                    ModePicker(
+                      modes: _modes,
+                      selectedId: _mode?.id,
+                      recommendedId: _pref?.mode?.id,
+                      onSelected: (m) => setState(() => _mode = m),
+                    ),
+                  if (_mode?.needsAccount == true) ...[
+                    const SizedBox(height: 4),
+                    TextFormField(
+                      controller: _account,
+                      keyboardType: TextInputType.phone,
+                      decoration: InputDecoration(
+                        labelText: 'Numéro ${_mode!.label} (facultatif)',
+                        prefixText: _country != null ? '${_country!.dialCode} ' : null,
+                        helperText: _pref?.mode?.id == _mode!.id && _pref!.usesOtherNumber
+                            ? 'Vide : le numéro ${_mode!.label} enregistré par le bénéficiaire'
+                            : 'Vide : son numéro de téléphone ci-dessus',
+                      ),
+                      validator: (v) {
+                        final d = (v ?? '').replaceAll(RegExp(r'\D'), '');
+                        return d.isNotEmpty && (d.length < 7 || d.length > 15) ? 'Numéro invalide' : null;
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   const Text('Montant', style: TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
@@ -255,7 +374,7 @@ class _SendScreenState extends State<SendScreen> {
                         child: Column(
                           children: [
                             InfoRow('Frais', Fmt.money(_quote!.fee, _quote!.currency)),
-                            InfoRow('À payer en agence', Fmt.money(_quote!.total, _quote!.currency), strong: true),
+                            InfoRow('Total à payer', Fmt.money(_quote!.total, _quote!.currency), strong: true),
                           ],
                         ),
                       ),
@@ -264,7 +383,7 @@ class _SendScreenState extends State<SendScreen> {
                   PrimaryButton(label: "Préparer l'envoi", onPressed: _submit, busy: _submitting),
                   const SizedBox(height: 12),
                   const Text(
-                    "Vous paierez en espèces chez un agent. Le bénéficiaire reçoit son code dès votre paiement.",
+                    "Payez ensuite dans l'application (mobile money, carte) ou en espèces chez un agent. Le bénéficiaire est servi dès votre paiement.",
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13),
                   ),

@@ -75,20 +75,20 @@ class InfoRow extends StatelessWidget {
 /// Libellé, couleur et icône de chaque statut, en langage client.
 ({String label, String hint, Color color, IconData icon}) statusInfo(TransferStatus s) => switch (s) {
       TransferStatus.awaitingPayment => (
-          label: 'À payer en agence',
-          hint: 'Présentez votre code de paiement à un agent.',
+          label: 'À payer',
+          hint: "Payez dans l'application ou présentez votre code de paiement à un agent.",
           color: Colors.orange.shade800,
           icon: Icons.storefront,
         ),
       TransferStatus.pending => (
           label: 'Envoyé',
-          hint: 'Le bénéficiaire a reçu son code par SMS et peut retirer l\'argent.',
+          hint: 'Le bénéficiaire est prévenu par SMS.',
           color: Colors.blue.shade700,
           icon: Icons.schedule_send,
         ),
       TransferStatus.completed => (
-          label: 'Retiré',
-          hint: 'Le bénéficiaire a retiré l\'argent.',
+          label: 'Reçu',
+          hint: 'Le bénéficiaire a reçu l\'argent.',
           color: Colors.green.shade700,
           icon: Icons.check_circle,
         ),

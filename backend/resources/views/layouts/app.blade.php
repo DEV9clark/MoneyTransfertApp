@@ -78,19 +78,37 @@
                     <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
                     {{ __('Clients') }}
                 </a>
-                <a href="{{ url('/transactions') }}" class="flex items-center px-4 py-3 {{ request()->is('transactions*') ? 'bg-white/10 text-white border-l-4 border-primary' : 'text-navy-100/80 hover:bg-white/10 hover:text-white border-l-4 border-transparent' }} rounded-lg transition-colors">
+                <a href="{{ url('/transactions') }}" class="flex items-center px-4 py-3 {{ (request()->is('transactions*') && !request()->is('transactions/history*')) ? 'bg-white/10 text-white border-l-4 border-primary' : 'text-navy-100/80 hover:bg-white/10 hover:text-white border-l-4 border-transparent' }} rounded-lg transition-colors">
                     <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
                     {{ __('Transactions') }}
                 </a>
+                <a href="{{ route('transactions.index') }}" class="flex items-center px-4 py-3 {{ request()->is('transactions/history*') ? 'bg-white/10 text-white border-l-4 border-primary' : 'text-navy-100/80 hover:bg-white/10 hover:text-white border-l-4 border-transparent' }} rounded-lg transition-colors">
+                    <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                    {{ __('History') }}
+                </a>
                 
-                <!-- Settings Section -->
+                <!-- Settings Section (admin uniquement : tarifs, pays, utilisateurs) -->
+                @if(auth()->user()->role === 'admin')
                 <div class="pt-4 mt-4 border-t border-white/10">
                     <p class="px-4 text-xs font-semibold text-navy-200 uppercase tracking-wider mb-2">{{ __('Settings') }}</p>
                     <a href="{{ url('/tariffs') }}" class="flex items-center px-4 py-3 {{ request()->is('tariffs*') ? 'bg-white/10 text-white border-l-4 border-primary' : 'text-navy-100/80 hover:bg-white/10 hover:text-white border-l-4 border-transparent' }} rounded-lg transition-colors">
                         <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                         {{ __('Tariffs & Fees') }}
                     </a>
+                    <a href="{{ url('/settings/countries') }}" class="flex items-center px-4 py-3 {{ request()->is('settings/countries*') ? 'bg-white/10 text-white border-l-4 border-primary' : 'text-navy-100/80 hover:bg-white/10 hover:text-white border-l-4 border-transparent' }} rounded-lg transition-colors">
+                        <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        {{ __('Countries') }}
+                    </a>
+                    <a href="{{ url('/settings/transfer-modes') }}" class="flex items-center px-4 py-3 {{ request()->is('settings/transfer-modes*') ? 'bg-white/10 text-white border-l-4 border-primary' : 'text-navy-100/80 hover:bg-white/10 hover:text-white border-l-4 border-transparent' }} rounded-lg transition-colors">
+                        <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+                        {{ __('Transfer modes') }}
+                    </a>
+                    <a href="{{ url('/settings/users') }}" class="flex items-center px-4 py-3 {{ request()->is('settings/users*') ? 'bg-white/10 text-white border-l-4 border-primary' : 'text-navy-100/80 hover:bg-white/10 hover:text-white border-l-4 border-transparent' }} rounded-lg transition-colors">
+                        <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                        {{ __('Users') }}
+                    </a>
                 </div>
+                @endif
             </nav>
 
             <div class="p-4 border-t border-white/10">
@@ -100,9 +118,10 @@
                     <a href="{{ route('lang.switch', 'en') }}" class="px-3 py-1 rounded text-sm {{ app()->getLocale() == 'en' ? 'bg-gray-700 text-white' : 'text-gray-400' }}">EN</a>
                 </div>
                 <div class="flex items-center">
-                    <div class="bg-primary rounded-full w-10 h-10 flex items-center justify-center text-white font-bold">{{ strtoupper(mb_substr(auth()->user()->name ?? 'A', 0, 1)) }}</div>
-                    <div class="ml-3">
-                        <p class="text-sm font-medium text-white">{{ auth()->user()->name ?? 'Admin' }}</p>
+                    <a href="{{ url('/profile') }}" title="{{ __('My profile') }}" class="bg-primary rounded-full w-10 h-10 flex-shrink-0 flex items-center justify-center text-white font-bold hover:ring-2 hover:ring-white/40">{{ strtoupper(mb_substr(auth()->user()->name ?? 'A', 0, 1)) }}</a>
+                    <div class="ml-3 min-w-0">
+                        <a href="{{ url('/profile') }}" class="block text-sm font-medium text-white hover:underline truncate">{{ auth()->user()->name ?? 'Admin' }}</a>
+                        <a href="{{ url('/profile') }}" class="text-xs {{ request()->is('profile') ? 'text-white' : 'text-gray-400 hover:text-white' }} transition-colors mr-2">{{ __('My profile') }}</a>
                         <form action="{{ route('logout') }}" method="POST" class="inline">
                             @csrf
                             <button type="submit" class="text-xs text-gray-400 hover:text-white transition-colors">{{ __('Logout') }}</button>

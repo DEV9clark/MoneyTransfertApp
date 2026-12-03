@@ -14,14 +14,15 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * Gestion des agents par l'administrateur (création, activation, rechargement du float).
+ * Gestion des utilisateurs (agents et admins) par l'administrateur :
+ * création, modification, affectation de pays, activation, rechargement du float.
  */
 class AgentController extends Controller
 {
     public function index()
     {
         return response()->json(
-            User::with('wallet')->orderBy('name')->get()
+            User::with(['wallet', 'countryRef'])->orderBy('name')->get()
         );
     }
 
@@ -36,6 +37,10 @@ class AgentController extends Controller
             'country_id' => 'nullable|exists:countries,id',
             'role' => 'nullable|in:agent,admin',
             'currency' => 'nullable|string|size:3',
+        ], [
+            'email.unique' => 'Cet e-mail est déjà utilisé.',
+            'phone_number.unique' => 'Ce numéro est déjà utilisé par un autre utilisateur.',
+            'password.min' => 'Le mot de passe doit contenir au moins 8 caractères.',
         ]);
 
         $user = DB::transaction(function () use ($data) {
@@ -63,31 +68,68 @@ class AgentController extends Controller
 
         AuditLogger::log('agent.created', $user);
 
-        return response()->json($user->load('wallet'), 201);
+        return response()->json($user->load(['wallet', 'countryRef']), 201);
     }
 
     /**
-     * Modifier un agent : nom, téléphone et pays. Le téléphone de l'admin d'un pays est
-     * le numéro communiqué par SMS aux clients de ce pays.
+     * Modifier un utilisateur : nom, e-mail, téléphone, rôle, pays et (option) nouveau mot de passe.
+     * Le téléphone de l'admin d'un pays est le numéro communiqué par SMS aux clients de ce pays.
      */
     public function update(Request $request, User $user)
     {
         $data = $request->validate([
             'name' => 'sometimes|string|max:255',
+            'email' => 'sometimes|string|email|max:255|unique:users,email,' . $user->id,
             'phone_number' => 'sometimes|nullable|string|max:20|unique:users,phone_number,' . $user->id,
             'country_id' => 'sometimes|nullable|exists:countries,id',
             'role' => 'sometimes|in:agent,admin',
+            'password' => 'sometimes|nullable|string|min:8',
+        ], [
+            'email.unique' => 'Cet e-mail est déjà utilisé.',
+            'phone_number.unique' => 'Ce numéro est déjà utilisé par un autre utilisateur.',
+            'password.min' => 'Le mot de passe doit contenir au moins 8 caractères.',
         ]);
+
+        // Garde-fous : l'admin ne peut pas se retirer ses propres droits,
+        // et il doit toujours rester au moins un admin actif.
+        if (($data['role'] ?? $user->role) !== 'admin' && $user->isAdmin()) {
+            if ($user->id === $request->user()->id) {
+                return response()->json(['message' => 'Vous ne pouvez pas retirer votre propre rôle administrateur.'], 422);
+            }
+            if ($this->isLastActiveAdmin($user)) {
+                return response()->json(['message' => 'Il doit rester au moins un administrateur actif.'], 422);
+            }
+        }
 
         if (array_key_exists('country_id', $data)) {
             $data['country'] = optional(\App\Models\Country::find($data['country_id']))->name;
         }
 
-        $before = $user->only(['name', 'phone_number', 'country_id', 'role']);
-        $user->update($data);
-        AuditLogger::log('agent.updated', $user, ['before' => $before, 'after' => $user->only(array_keys($before))]);
+        $newPassword = $data['password'] ?? null;
+        unset($data['password']);
 
-        return response()->json($user->load('wallet'));
+        $fields = ['name', 'email', 'phone_number', 'country_id', 'role'];
+        $before = $user->only($fields);
+        $user->update($data);
+
+        if ($newPassword) {
+            $user->forceFill(['password' => Hash::make($newPassword)])->save();
+            $user->tokens()->delete(); // l'agent devra se reconnecter sur ses appareils
+        }
+
+        AuditLogger::log('agent.updated', $user, [
+            'before' => $before,
+            'after' => $user->only($fields),
+            'password_reset' => (bool) $newPassword,
+        ]);
+
+        return response()->json($user->load(['wallet', 'countryRef']));
+    }
+
+    private function isLastActiveAdmin(User $user): bool
+    {
+        return $user->isAdmin() && $user->is_active
+            && User::where('role', 'admin')->where('is_active', true)->where('id', '!=', $user->id)->doesntExist();
     }
 
     public function updateStatus(Request $request, User $user)
@@ -96,6 +138,9 @@ class AgentController extends Controller
 
         if ($user->id === $request->user()->id) {
             return response()->json(['message' => 'Vous ne pouvez pas désactiver votre propre compte.'], 422);
+        }
+        if (!$data['is_active'] && $this->isLastActiveAdmin($user)) {
+            return response()->json(['message' => 'Il doit rester au moins un administrateur actif.'], 422);
         }
 
         $user->update(['is_active' => $data['is_active']]);

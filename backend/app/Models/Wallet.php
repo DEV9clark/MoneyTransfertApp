@@ -13,11 +13,14 @@ class Wallet extends Model
 
     public const TYPE_AGENT = 'agent';
     public const TYPE_REVENUE = 'revenue';
+    /** Compte d'un agrégateur (Bictorys, FeexPay) : encaissements in-app et versements mobile money. */
+    public const TYPE_PROVIDER = 'provider';
 
     protected $fillable = [
         'uuid',
         'user_id',
         'type',
+        'provider',
         'currency',
         'balance',
     ];
@@ -66,6 +69,33 @@ class Wallet extends Model
             'uuid' => (string) Str::uuid(),
             'user_id' => $admin->id,
             'type' => self::TYPE_REVENUE,
+            'currency' => $currency,
+            'balance' => 0,
+        ]);
+    }
+
+    /**
+     * Compte d'un agrégateur pour une devise (créé à la volée, rattaché au premier administrateur).
+     * Il joue le rôle d'un « agent » automatique : débité à l'encaissement in-app,
+     * crédité au versement sur le portefeuille mobile money du bénéficiaire.
+     */
+    public static function provider(string $provider, string $currency): self
+    {
+        $wallet = static::where('type', self::TYPE_PROVIDER)->where('provider', $provider)->where('currency', $currency)->first();
+        if ($wallet) {
+            return $wallet;
+        }
+
+        $admin = User::where('role', 'admin')->orderBy('id')->first();
+        if (!$admin) {
+            throw new TransferException("Aucun administrateur : impossible de créer le compte de l'agrégateur.", 500);
+        }
+
+        return static::create([
+            'uuid' => (string) Str::uuid(),
+            'user_id' => $admin->id,
+            'type' => self::TYPE_PROVIDER,
+            'provider' => $provider,
             'currency' => $currency,
             'balance' => 0,
         ]);

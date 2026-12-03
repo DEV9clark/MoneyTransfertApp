@@ -21,7 +21,8 @@
                     <th class="px-6 py-3">{{ __('Min Amount') }}</th>
                     <th class="px-6 py-3">{{ __('Max Amount') }}</th>
                     <th class="px-6 py-3">{{ __('Type') }}</th>
-                    <th class="px-6 py-3">{{ __('Fee Amount') }}</th>
+                    <th class="px-6 py-3">{{ __('Mode') }}</th>
+                    <th class="px-6 py-3">{{ __('Fee') }}</th>
                     @if(auth()->user()->role === 'admin')
                     <th class="px-6 py-3 text-right">{{ __('Actions') }}</th>
                     @endif
@@ -33,8 +34,15 @@
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ number_format($tariff->min_amount, 0) }} XOF</td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $tariff->max_amount ? number_format($tariff->max_amount, 0) . ' XOF' : '∞' }}</td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 capitalize">{{ $tariff->type }}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">
+                        @if($tariff->isPercent())
+                            <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-700">{{ __('Percentage') }}</span>
+                        @else
+                            <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700">{{ __('Fixed value') }}</span>
+                        @endif
+                    </td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">
-                        {{ number_format($tariff->fee_amount, 0) }} XOF
+                        {{ $tariff->feeLabel() }}
                     </td>
                     @if(auth()->user()->role === 'admin')
                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
@@ -78,8 +86,26 @@
                         </select>
                     </div>
                     <div>
+                        <label class="block text-sm font-medium text-gray-700">{{ __('Fee mode') }}</label>
+                        <div class="mt-1 grid grid-cols-2 gap-2">
+                            <label class="flex items-center gap-2 border rounded-md p-2 cursor-pointer">
+                                <input type="radio" class="accent-orange-600" name="fee_type" value="fixed" checked onchange="toggleFeeMode()">
+                                <span class="text-sm">{{ __('Fixed value') }} (XOF)</span>
+                            </label>
+                            <label class="flex items-center gap-2 border rounded-md p-2 cursor-pointer">
+                                <input type="radio" class="accent-orange-600" name="fee_type" value="percent" onchange="toggleFeeMode()">
+                                <span class="text-sm">{{ __('Percentage') }} (%)</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div id="fee_amount_group">
                         <label class="block text-sm font-medium text-gray-700">{{ __('Fee Amount') }} (XOF)</label>
-                        <input type="number" step="0.01" id="fee_amount" name="fee_amount" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm border p-2" required>
+                        <input type="number" step="1" min="0" id="fee_amount" name="fee_amount" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm border p-2">
+                    </div>
+                    <div id="fee_percent_group" class="hidden">
+                        <label class="block text-sm font-medium text-gray-700">{{ __('Fee percentage') }} (%)</label>
+                        <input type="number" step="0.01" min="0.01" max="100" id="fee_percent" name="fee_percent" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm border p-2" placeholder="2.5">
+                        <p class="mt-1 text-xs text-gray-500">{{ __('Fee = amount × percentage, for amounts within this range.') }}</p>
                     </div>
                 </form>
             </div>
@@ -96,6 +122,13 @@
         document.getElementById('tariffModal').classList.remove('hidden');
         document.getElementById('tariffForm').reset();
         document.getElementById('tariffId').value = '';
+        toggleFeeMode();
+    }
+
+    function toggleFeeMode() {
+        const percent = document.querySelector('input[name="fee_type"]:checked').value === 'percent';
+        document.getElementById('fee_amount_group').classList.toggle('hidden', percent);
+        document.getElementById('fee_percent_group').classList.toggle('hidden', !percent);
     }
 
     function editTariff(tariff) {
@@ -105,6 +138,9 @@
         document.getElementById('max_amount').value = tariff.max_amount;
         document.getElementById('type').value = tariff.type;
         document.getElementById('fee_amount').value = tariff.fee_amount;
+        document.getElementById('fee_percent').value = tariff.fee_percent ?? '';
+        document.querySelector(`input[name="fee_type"][value="${tariff.fee_type || 'fixed'}"]`).checked = true;
+        toggleFeeMode();
     }
 
     function closeTariffModal() {

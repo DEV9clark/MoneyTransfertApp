@@ -21,6 +21,8 @@ class Client extends Authenticatable
         'phone',
         'address',
         'country_id',
+        'payout_mode_id',
+        'payout_account',
         'id_type',
         'id_number',
         'pin_hash',
@@ -48,6 +50,12 @@ class Client extends Authenticatable
     public function country()
     {
         return $this->belongsTo(Country::class);
+    }
+
+    /** Mode de réception préféré (proposé par défaut quand on lui envoie de l'argent). */
+    public function payoutMode()
+    {
+        return $this->belongsTo(TransferMode::class, 'payout_mode_id');
     }
 
     public function transactions()

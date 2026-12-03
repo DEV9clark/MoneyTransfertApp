@@ -65,6 +65,9 @@ class ClientAuthService
     {
         $client = $this->findClient($national);
 
+        if ($purpose === self::PURPOSE_REGISTER) {
+            $this->assertCountryOpen($country);
+        }
         if ($purpose === self::PURPOSE_REGISTER && $client && $client->hasAppAccess()) {
             throw new TransferException('Ce numéro a déjà un compte. Connectez-vous avec votre code PIN.', 409);
         }
@@ -131,6 +134,7 @@ class ClientAuthService
      */
     public function register(Country $country, string $national, string $otp, string $name, string $pin): Client
     {
+        $this->assertCountryOpen($country);
         $this->assertStrongPin($pin);
         $this->consumeOtp($national, self::PURPOSE_REGISTER, $otp);
 
@@ -248,6 +252,14 @@ class ClientAuthService
         }
         if (in_array($pin, self::WEAK_PINS, true)) {
             throw new TransferException('Code PIN trop simple. Choisissez-en un autre.');
+        }
+    }
+
+    /** @throws TransferException */
+    private function assertCountryOpen(Country $country): void
+    {
+        if (!$country->is_active) {
+            throw new TransferException("NISI'S Transfert n'est pas encore ouvert dans ce pays.", 422);
         }
     }
 }

@@ -33,6 +33,7 @@ class Api {
 
   ClientProfile? me;
   List<Country>? _countries;
+  final Map<int, CountryModes> _modes = {};
 
   // ---------------------------------------------------------------------------
   // Bas niveau
@@ -102,6 +103,11 @@ class Api {
     return _decode(await _send(() => http.get(_uri(path, query), headers: h)), auth: auth);
   }
 
+  Future<dynamic> _patch(String path, Map<String, dynamic> body) async {
+    final h = await _headers();
+    return _decode(await _send(() => http.patch(_uri(path), headers: h, body: jsonEncode(body))), auth: true);
+  }
+
   Future<dynamic> _post(String path, [Map<String, dynamic>? body, bool auth = true]) async {
     final h = await _headers(auth: auth);
     return _decode(
@@ -129,6 +135,22 @@ class Api {
     final data = await _get('/countries', auth: false) as List;
     _countries = data.map((e) => Country.fromJson(e as Map<String, dynamic>)).toList();
     return _countries!;
+  }
+
+  /// Modes d'un pays (réception + paiement in-app). Mis en cache pour la session.
+  Future<CountryModes> modes(int countryId, {bool refresh = false}) async {
+    if (!refresh && _modes.containsKey(countryId)) return _modes[countryId]!;
+    final data = await _get('/countries/$countryId/modes', auth: false) as Map<String, dynamic>;
+    return _modes[countryId] = CountryModes.fromJson(data);
+  }
+
+  /// Enregistre mon mode de réception préféré (null = aucun).
+  Future<ClientProfile> updatePayoutPreference(int? modeId, {String? account}) async {
+    final data = await _patch('/me', {
+      'payout_mode_id': modeId,
+      if (account != null && account.trim().isNotEmpty) 'payout_account': account.trim(),
+    }) as Map<String, dynamic>;
+    return me = ClientProfile.fromJson(data);
   }
 
   Future<bool> isRegistered(int countryId, String phone) async {
@@ -216,6 +238,13 @@ class Api {
   Future<Quote> quote(double amount) async =>
       Quote.fromJson(await _post('/quote', {'amount': amount}) as Map<String, dynamic>);
 
+  /// Le bénéficiaire a-t-il choisi un mode de réception (s'il a un compte NISI'S) ?
+  Future<RecipientPreference> recipientPreference(int countryId, String phone) async {
+    final data = await _get('/recipient-preference', query: {'country_id': '$countryId', 'phone': phone})
+        as Map<String, dynamic>;
+    return RecipientPreference.fromJson(data);
+  }
+
   Future<List<Beneficiary>> beneficiaries() async {
     final data = await _get('/beneficiaries') as Map<String, dynamic>;
     return (data['data'] as List).map((e) => Beneficiary.fromJson(e as Map<String, dynamic>)).toList();
@@ -239,14 +268,30 @@ class Api {
     required int destinationCountryId,
     required String recipientName,
     required String recipientPhone,
+    int? payoutModeId,
+    String? payoutAccount,
   }) async {
     final data = await _post('/transfers', {
       'amount': amount,
       'destination_country_id': destinationCountryId,
       'recipient_name': recipientName.trim(),
       'recipient_phone': recipientPhone.trim(),
+      if (payoutModeId != null) 'payout_mode_id': payoutModeId,
+      if (payoutAccount != null && payoutAccount.trim().isNotEmpty) 'payout_account': payoutAccount.trim(),
     }) as Map<String, dynamic>;
     return Transfer.fromJson(data['data'] as Map<String, dynamic>);
+  }
+
+  /// Paie l'envoi dans l'app (mobile money / carte). Renvoie l'envoi à jour + la consigne à afficher.
+  Future<({Transfer transfer, String message})> payTransfer(String uuid, int payinModeId, {String? phone}) async {
+    final data = await _post('/transfers/$uuid/pay', {
+      'payin_mode_id': payinModeId,
+      if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+    }) as Map<String, dynamic>;
+    return (
+      transfer: Transfer.fromJson(data['data'] as Map<String, dynamic>),
+      message: '${data['message'] ?? ''}',
+    );
   }
 
   Future<Transfer> cancelTransfer(String uuid) async {

@@ -23,6 +23,9 @@ return [
     'show_code_to_agent' => (bool) env('TRANSFER_SHOW_CODE_TO_AGENT', false),
 
     // Plafonds (lutte anti-blanchiment). 0 = pas de plafond.
+    // Arrondi des frais calculés (0 = unité, adapté au XOF).
+    'fee_decimals' => (int) env('TRANSFER_FEE_DECIMALS', 0),
+
     'max_amount_per_transfer' => (float) env('TRANSFER_MAX_AMOUNT', 2000000),
     'daily_limit_per_client' => (float) env('TRANSFER_DAILY_LIMIT_PER_CLIENT', 3000000),
 

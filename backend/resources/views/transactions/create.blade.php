@@ -104,6 +104,17 @@
                         <input class="appearance-none block w-full bg-gray-50 text-gray-700 border border-gray-300 rounded py-3 px-4 leading-tight focus:outline-none focus:bg-white focus:border-primary" id="recipient_phone" name="recipient_phone" type="text" placeholder="Indicatif pays + numéro (ex: 771234567)">
                     </div>
                 </div>
+
+                {{-- Mode de réception : NISI'S Direct (retrait agence) ou mobile money selon le pays --}}
+                <div id="payout_mode_section" class="hidden mb-8">
+                    <label class="block text-gray-700 text-sm font-bold mb-2">{{ __('How does the recipient receive the money?') }}</label>
+                    <div id="payout_mode_options" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+                    <div id="payout_account_group" class="hidden mt-3">
+                        <label class="block text-gray-700 text-sm font-bold mb-2" id="payout_account_label">{{ __('Wallet number') }}</label>
+                        <input class="appearance-none block w-full bg-gray-50 text-gray-700 border border-gray-300 rounded py-3 px-4 leading-tight focus:outline-none focus:bg-white focus:border-primary" id="payout_account" type="tel" placeholder="{{ __('Same as recipient phone if empty') }}">
+                        <p class="mt-1 text-xs text-gray-500">{{ __('The amount is paid out automatically to this wallet: no withdrawal code.') }}</p>
+                    </div>
+                </div>
             </div>
             
             <!-- ================= WITHDRAW MODE ================= -->
@@ -315,9 +326,51 @@
         }
     }
 
+    // Modes de réception du pays choisi
+    let payoutModes = [];
+    let selectedPayoutMode = null;
+
+    async function loadPayoutModes(countryId) {
+        const section = document.getElementById('payout_mode_section');
+        payoutModes = [];
+        selectedPayoutMode = null;
+        if (!countryId) { section.classList.add('hidden'); return; }
+        try {
+            const res = await fetch(`{{ url('/bo-api/countries') }}/${countryId}/modes`, { headers: { 'Accept': 'application/json' } });
+            payoutModes = (await res.json()).payout || [];
+        } catch (e) { payoutModes = []; }
+        if (payoutModes.length <= 1) {
+            selectedPayoutMode = payoutModes[0] || null;
+            section.classList.add('hidden');
+            return;
+        }
+        const box = document.getElementById('payout_mode_options');
+        box.innerHTML = '';
+        payoutModes.forEach((m, i) => {
+            const label = document.createElement('label');
+            label.className = 'flex items-center gap-2 border border-gray-300 rounded-lg px-3 py-2 cursor-pointer text-sm hover:border-primary';
+            label.innerHTML = `<input type="radio" name="payout_mode" class="accent-orange-600" value="${m.id}" ${i === 0 ? 'checked' : ''}> <img class="w-7 h-7 rounded object-contain bg-white border border-gray-200" alt=""> <span></span>`;
+            const img = label.querySelector('img');
+            img.src = m.provider === 'nisis' ? `{{ asset('images/logo.png') }}` : `{{ asset('images/operators') }}/${m.code}.png`;
+            img.onerror = () => img.remove(); // pas de logo : texte seul
+            label.querySelector('span').textContent = m.label;
+            label.querySelector('input').addEventListener('change', () => selectPayoutMode(m));
+            box.appendChild(label);
+        });
+        selectPayoutMode(payoutModes[0]);
+        section.classList.remove('hidden');
+    }
+
+    function selectPayoutMode(m) {
+        selectedPayoutMode = m;
+        document.getElementById('payout_account_group').classList.toggle('hidden', !m.needs_account);
+        document.getElementById('payout_account_label').textContent = `{{ __('Wallet number') }} ${m.label}`;
+    }
+
     // Quand on change le pays destination → préfixer le téléphone avec l'indicatif sans +
     function onCountryChange() {
         const select = document.getElementById('destination');
+        loadPayoutModes(select.value);
         const selectedOpt = select.options[select.selectedIndex];
         if (!selectedOpt || !selectedOpt.dataset.phoneCode) return;
 
@@ -641,6 +694,9 @@
                     destination_country_id: document.getElementById('destination').value,
                     recipient_name: document.getElementById('recipient_name').value,
                     recipient_phone: document.getElementById('recipient_phone').value,
+                    payout_mode_id: selectedPayoutMode ? selectedPayoutMode.id : null,
+                    payout_account: selectedPayoutMode && selectedPayoutMode.needs_account
+                        ? (document.getElementById('payout_account').value.trim() || null) : null,
                 };
 
                 if (!confirm(`Confirmer l'envoi de ${formData.amount} à ${formData.recipient_name} ?\nTotal à encaisser : ${document.getElementById('total_amount').value}`)) {
@@ -662,7 +718,9 @@
                     'Total encaissé : ' + new Intl.NumberFormat('fr-FR').format(t.total_amount) + ' ' + t.currency,
                     t.reference,
                     `${receiptBaseUrl}/${t.uuid}/receipt/deposit`,
-                    'Le code de retrait a été envoyé par SMS au bénéficiaire. Remettez le reçu signé à l\'expéditeur.'
+                    selectedPayoutMode && selectedPayoutMode.needs_account
+                        ? `Versement ${selectedPayoutMode.label} au bénéficiaire en cours (sans code de retrait). Remettez le reçu signé à l'expéditeur.`
+                        : 'Le code de retrait a été envoyé par SMS au bénéficiaire. Remettez le reçu signé à l\'expéditeur.'
                 );
                 btn.disabled = false;
                 btn.innerText = originalText;

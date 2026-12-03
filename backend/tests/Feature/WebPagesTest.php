@@ -18,9 +18,15 @@ class WebPagesTest extends TestCase
         Wallet::create(['uuid' => (string) Str::uuid(), 'user_id' => $user->id, 'currency' => 'XOF', 'balance' => 0]);
 
         $this->actingAs($user);
-        foreach (['/dashboard', '/transactions', '/clients', '/tariffs'] as $page) {
+        foreach (['/dashboard', '/transactions', '/transactions/history', '/clients', '/profile'] as $page) {
             $this->get($page)->assertOk();
         }
+
+        // Paramètres (tarifs, pays, utilisateurs) : réservés à l'admin, absents du menu de l'agent
+        foreach (['/tariffs', '/settings/countries', '/settings/users'] as $page) {
+            $this->get($page)->assertStatus(403);
+        }
+        $this->get('/dashboard')->assertDontSee(url('/tariffs'), false)->assertDontSee(url('/settings/countries'), false);
 
         // Modification des tarifs réservée à l'admin
         $this->postJson('/tariffs', ['type' => 'send', 'min_amount' => 0, 'max_amount' => 10, 'fee_amount' => 1])->assertStatus(403);

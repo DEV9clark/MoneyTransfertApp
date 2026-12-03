@@ -45,6 +45,9 @@ class TransactionController extends Controller
             'destination' => 'required_without:destination_country_id|nullable|string|max:100',
             'recipient_name' => 'required|string|max:255',
             'recipient_phone' => 'required|string|max:20',
+            // Mode de réception (NISI'S Direct par défaut, ou mobile money via Bictorys / FeexPay)
+            'payout_mode_id' => 'nullable|integer|exists:transfer_modes,id',
+            'payout_account' => 'nullable|string|max:20',
         ]);
 
         return $this->handle(function () use ($request, $data) {

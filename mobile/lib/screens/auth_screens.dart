@@ -8,6 +8,7 @@ import '../theme/brand.dart';
 import '../widgets/common.dart';
 import '../widgets/pin_pad.dart';
 import 'home_screen.dart';
+import 'payout_preference_screen.dart';
 
 /// Ce que le client a saisi sur l'écran d'accueil, transmis d'écran en écran.
 class AuthFlow {
@@ -28,6 +29,16 @@ class AuthFlow {
         otp: otp ?? this.otp,
         name: name ?? this.name,
       );
+}
+
+/// Après l'inscription : choix du mode de réception (facultatif), puis accueil.
+void _goToPayoutPreference(BuildContext context) {
+  Navigator.of(context).pushAndRemoveUntil(
+    MaterialPageRoute(
+      builder: (ctx) => PayoutPreferenceScreen(onboarding: true, onDone: () => _goHome(ctx)),
+    ),
+    (_) => false,
+  );
 }
 
 void _goHome(BuildContext context) {
@@ -265,6 +276,8 @@ class _CreatePinScreenState extends State<CreatePinScreen> {
     try {
       if (f.purpose == 'register') {
         await Api.instance.register(countryId: f.country.id, phone: f.phone, otp: f.otp!, name: f.name!, pin: pin);
+        if (mounted) _goToPayoutPreference(context);
+        return null;
       } else {
         await Api.instance.resetPin(countryId: f.country.id, phone: f.phone, otp: f.otp!, pin: pin);
       }

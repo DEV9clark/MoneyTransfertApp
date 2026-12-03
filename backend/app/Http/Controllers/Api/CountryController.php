@@ -9,6 +9,6 @@ class CountryController extends Controller
 {
     public function index()
     {
-        return response()->json(Country::orderBy('name')->get(['id', 'name', 'code', 'currency', 'phone_code']));
+        return response()->json(Country::active()->orderBy('name')->get(Country::PUBLIC_FIELDS));
     }
 }

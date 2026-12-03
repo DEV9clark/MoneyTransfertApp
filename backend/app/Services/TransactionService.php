@@ -7,6 +7,8 @@ use App\Models\Client;
 use App\Models\Country;
 use App\Models\Ledger;
 use App\Models\Transaction;
+use App\Models\TransferMode;
+use App\Services\Payments\PaymentService;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Support\Phone;
@@ -76,10 +78,14 @@ class TransactionService
         if (!$destination) {
             throw new TransferException('Pays de destination inconnu.');
         }
+        if (!$destination->is_active) {
+            throw new TransferException("Les envois vers {$destination->name} sont suspendus.");
+        }
 
+        [$mode, $account] = $this->resolvePayoutMode($destination, $data);
         $code = TransferCode::generate();
 
-        $transaction = DB::transaction(function () use ($agent, $agentWallet, $data, $amount, $fee, $total, $destination, $code) {
+        $transaction = DB::transaction(function () use ($agent, $agentWallet, $data, $amount, $fee, $total, $destination, $code, $mode, $account) {
             /** @var Wallet $wallet */
             $wallet = Wallet::whereKey($agentWallet->id)->lockForUpdate()->first();
 
@@ -116,7 +122,7 @@ class TransactionService
                 'reference' => TransferCode::reference(),
                 'withdrawal_code_hash' => TransferCode::hash($code),
                 'expires_at' => now()->addDays((int) config('transfer.code_ttl_days', 30)),
-            ]);
+            ] + $this->payoutAttributes($mode, $account));
 
             $transaction->sender_receipt_number = TransferCode::receiptNumber('DEP', $transaction);
             $transaction->save();
@@ -130,8 +136,9 @@ class TransactionService
 
         // SMS envoyés APRÈS validation en base : un incident réseau ne bloque ni ne fausse la transaction.
         $this->notifyCreated($transaction, $code);
+        $this->afterFunded($transaction);
 
-        return [$transaction->fresh(['client', 'destinationCountry', 'creator']), $code];
+        return [$transaction->fresh(['client', 'destinationCountry', 'creator', 'payoutMode']), $code];
     }
 
     /**
@@ -225,6 +232,9 @@ class TransactionService
 
             if ($tx->type !== Transaction::TYPE_SEND || $tx->status !== Transaction::STATUS_PENDING) {
                 throw new TransferException('Seul un envoi en attente peut être annulé.');
+            }
+            if (in_array($tx->payout_status, ['processing', 'succeeded'], true)) {
+                throw new TransferException("Versement mobile money en cours : impossible d'annuler pour l'instant.");
             }
 
             $wallet = Wallet::whereKey($tx->sender_wallet_id)->lockForUpdate()->first();
@@ -387,6 +397,9 @@ class TransactionService
         if (!$destination) {
             throw new TransferException('Pays de destination inconnu.');
         }
+        if (!$destination->is_active) {
+            throw new TransferException("Les envois vers {$destination->name} sont suspendus.");
+        }
 
         $open = Transaction::where('client_id', $client->id)
             ->where('status', Transaction::STATUS_AWAITING_PAYMENT)
@@ -397,6 +410,7 @@ class TransactionService
         }
 
         $this->checkClientDailyLimit($client, $amount);
+        [$mode, $account] = $this->resolvePayoutMode($destination, $data);
 
         $transaction = Transaction::create([
             'uuid' => (string) Str::uuid(),
@@ -417,11 +431,11 @@ class TransactionService
             'reference' => TransferCode::reference(),
             'payment_code' => TransferCode::paymentCode(),
             'expires_at' => now()->addHours((int) config('transfer.preorder_ttl_hours', 48)),
-        ]);
+        ] + $this->payoutAttributes($mode, $account));
 
         AuditLogger::log('preorder.created', $transaction, ['amount' => $amount, 'fee' => $fee]);
 
-        return $transaction->fresh(['destinationCountry']);
+        return $transaction->fresh(['destinationCountry', 'payoutMode']);
     }
 
     /**
@@ -476,36 +490,142 @@ class TransactionService
                 );
             }
 
-            $wallet->balance = round($wallet->balance - $tx->total_amount, 2);
-            $wallet->save();
-
             // Pièce d'identité contrôlée au guichet : on complète aussi la fiche client.
             if (!empty($identity['sender_id_type']) && !empty($identity['sender_id_number'])) {
                 $client->update(['id_type' => $identity['sender_id_type'], 'id_number' => $identity['sender_id_number']]);
             }
 
-            $tx->fill([
-                'sender_wallet_id' => $wallet->id,
-                'created_by' => $agent->id,
-                'status' => Transaction::STATUS_PENDING,
-                'withdrawal_code_hash' => TransferCode::hash($code),
-                'funded_at' => now(),
-                'expires_at' => now()->addDays((int) config('transfer.code_ttl_days', 30)),
+            $this->fundLocked($tx, $wallet, $agent, $code, [
                 'sender_id_type' => $identity['sender_id_type'] ?? $client->id_type,
                 'sender_id_number' => $identity['sender_id_number'] ?? $client->id_number,
             ]);
-            $tx->sender_receipt_number = TransferCode::receiptNumber('DEP', $tx);
-            $tx->save();
-
-            $this->bookSendEntries($tx, $wallet);
 
             return $tx;
         });
 
         AuditLogger::log('preorder.funded', $transaction, ['amount' => $transaction->amount]);
         $this->notifyCreated($transaction, $code);
+        $this->afterFunded($transaction);
 
-        return [$transaction->fresh(['client', 'destinationCountry', 'creator']), $code];
+        return [$transaction->fresh(['client', 'destinationCountry', 'creator', 'payoutMode']), $code];
+    }
+
+    /**
+     * Le client a payé dans l'application (mobile money / carte via un agrégateur) :
+     * même effet qu'un paiement en agence, mais c'est le compte de l'agrégateur qui encaisse.
+     * Idempotent : un webhook rejoué ne finance pas deux fois.
+     */
+    public function fundPreorderByProvider(Transaction $transaction, string $provider): Transaction
+    {
+        $code = TransferCode::generate();
+        $funded = false;
+
+        $transaction = DB::transaction(function () use ($transaction, $provider, $code, &$funded) {
+            $tx = Transaction::whereKey($transaction->id)->lockForUpdate()->first();
+            if ($tx->status !== Transaction::STATUS_AWAITING_PAYMENT) {
+                if (in_array($tx->status, [Transaction::STATUS_EXPIRED, Transaction::STATUS_CANCELLED], true) && $tx->payin_status !== 'succeeded') {
+                    // Paiement confirmé APRÈS expiration / annulation : argent encaissé sans envoi → à rembourser.
+                    $tx->forceFill(['payin_status' => 'succeeded'])->save();
+                    Log::critical('[Transfers] paiement in-app reçu sur un envoi clos : remboursement à faire', ['id' => $tx->id, 'provider' => $provider]);
+                    AuditLogger::log('payin.orphan_refund_required', $tx, ['provider' => $provider, 'amount' => $tx->total_amount]);
+                }
+
+                return $tx; // déjà financé (webhook en double) ou clos entre-temps
+            }
+
+            $wallet = Wallet::whereKey(Wallet::provider($provider, $tx->currency)->id)->lockForUpdate()->first();
+            $tx->payin_status = 'succeeded';
+            $this->fundLocked($tx, $wallet, null, $code, []);
+            $funded = true;
+
+            return $tx;
+        });
+
+        if ($funded) {
+            AuditLogger::log('preorder.funded_in_app', $transaction, ['provider' => $provider, 'amount' => $transaction->total_amount]);
+            $this->notifyCreated($transaction, $code);
+            $this->afterFunded($transaction);
+        }
+
+        return $transaction->fresh(['client', 'destinationCountry', 'payoutMode']);
+    }
+
+    /**
+     * Versement confirmé par l'agrégateur sur le portefeuille mobile money du bénéficiaire.
+     * Le compte de l'agrégateur est crédité comme le serait celui d'un agent payeur.
+     */
+    public function completeByProvider(Transaction $transaction, ?string $providerReference = null): Transaction
+    {
+        $completed = false;
+
+        $transaction = DB::transaction(function () use ($transaction, $providerReference, &$completed) {
+            $tx = Transaction::whereKey($transaction->id)->lockForUpdate()->first();
+            if ($tx->status !== Transaction::STATUS_PENDING) {
+                return $tx; // déjà payé (webhook en double) ou annulé
+            }
+
+            $wallet = Wallet::whereKey(Wallet::provider($tx->payout_provider, $tx->currency)->id)->lockForUpdate()->first();
+            $wallet->balance = round($wallet->balance + $tx->amount, 2);
+            $wallet->save();
+
+            Ledger::create([
+                'transaction_id' => $tx->id,
+                'wallet_id' => $wallet->id,
+                'amount' => $tx->amount,
+                'balance_after' => $wallet->balance,
+                'type' => 'credit',
+            ]);
+
+            $tx->fill([
+                'status' => Transaction::STATUS_COMPLETED,
+                'payout_status' => 'succeeded',
+                'payout_reference' => $providerReference ?: $tx->payout_reference,
+                'payout_error' => null,
+                'payout_wallet_id' => $wallet->id,
+                'paid_at' => now(),
+                'withdrawal_code_hash' => null,
+            ]);
+            $tx->payout_receipt_number = TransferCode::receiptNumber('RET', $tx);
+            $tx->save();
+            $completed = true;
+
+            return $tx;
+        });
+
+        if ($completed) {
+            AuditLogger::log('transfer.paid_out', $transaction, ['provider' => $transaction->payout_provider, 'amount' => $transaction->amount]);
+            $this->notifyPaid($transaction);
+        }
+
+        return $transaction->fresh(['client', 'destinationCountry', 'payoutMode']);
+    }
+
+    /**
+     * Le versement mobile money a échoué : le bénéficiaire retirera en agence.
+     * Le mode passe à NISI'S Direct et un nouveau code de retrait lui est envoyé.
+     */
+    public function switchToCashPickup(Transaction $transaction, ?User $actor): Transaction
+    {
+        if ($transaction->status !== Transaction::STATUS_PENDING) {
+            throw new TransferException('Seul un envoi en attente de retrait peut passer en retrait agence.');
+        }
+        if (in_array($transaction->payout_status, ['processing', 'succeeded'], true)) {
+            throw new TransferException('Un versement est en cours ou déjà effectué : impossible de passer en retrait agence.');
+        }
+
+        $cash = TransferMode::where('country_id', $transaction->destination_country_id)
+            ->where('kind', TransferMode::KIND_CASH)->orderBy('sort_order')->first();
+
+        $previous = optional($transaction->payoutMode)->label;
+        $transaction->fill($this->payoutAttributes($cash, null) + ['payout_error' => $transaction->payout_error])->save();
+        AuditLogger::log('transfer.switched_to_cash', $transaction, ['from' => $previous], optional($actor)->id);
+
+        $code = TransferCode::generate();
+        $transaction->withdrawal_code_hash = TransferCode::hash($code);
+        $transaction->save();
+        $this->sendCodeSms($transaction, $code);
+
+        return $transaction->fresh(['client', 'destinationCountry', 'payoutMode']);
     }
 
     /**
@@ -523,6 +643,12 @@ class TransactionService
             if ($tx->status !== Transaction::STATUS_AWAITING_PAYMENT) {
                 throw new TransferException(
                     'Ce transfert a déjà été payé en agence. Pour l\'annuler, adressez-vous à l\'agent qui l\'a encaissé.',
+                    409
+                );
+            }
+            if ($tx->payin_status === 'pending') {
+                throw new TransferException(
+                    'Un paiement est en cours de validation pour cet envoi : attendez sa confirmation avant d\'annuler.',
                     409
                 );
             }
@@ -598,6 +724,100 @@ class TransactionService
     // ---------------------------------------------------------------------
 
     /**
+     * Financement d'un pré-envoi verrouillé : débit du payeur (agent ou agrégateur), code de retrait,
+     * écritures comptables. À appeler dans une transaction SQL.
+     */
+    private function fundLocked(Transaction $tx, Wallet $wallet, ?User $agent, string $code, array $extra): void
+    {
+        $wallet->balance = round($wallet->balance - $tx->total_amount, 2);
+        $wallet->save();
+
+        $tx->fill($extra + [
+            'sender_wallet_id' => $wallet->id,
+            'created_by' => optional($agent)->id,
+            'status' => Transaction::STATUS_PENDING,
+            'withdrawal_code_hash' => TransferCode::hash($code),
+            'funded_at' => now(),
+            'expires_at' => now()->addDays((int) config('transfer.code_ttl_days', 30)),
+        ]);
+        $tx->sender_receipt_number = TransferCode::receiptNumber('DEP', $tx);
+        $tx->save();
+
+        $this->bookSendEntries($tx, $wallet);
+    }
+
+    /**
+     * Mode de réception d'un envoi : celui demandé, sinon la préférence du bénéficiaire s'il a un compte,
+     * sinon NISI'S Direct (retrait en agence).
+     *
+     * @return array{0: ?TransferMode, 1: ?string}
+     * @throws TransferException
+     */
+    private function resolvePayoutMode(Country $destination, array $data): array
+    {
+        $recipientPhone = Phone::normalize((string) ($data['recipient_phone'] ?? ''), $destination);
+        $recipient = $recipientPhone !== ''
+            ? Client::where('phone', $recipientPhone)->where('country_id', $destination->id)->whereNotNull('payout_mode_id')->first()
+            : null;
+
+        if (!empty($data['payout_mode_id'])) {
+            $mode = TransferMode::find($data['payout_mode_id']);
+            if (!$mode || (int) $mode->country_id !== (int) $destination->id || !$mode->is_active || !$mode->payout_enabled) {
+                throw new TransferException("Ce mode de réception n'est pas disponible pour {$destination->name}.");
+            }
+        } elseif ($recipient && $recipient->payoutMode && $recipient->payoutMode->is_active && $recipient->payoutMode->payout_enabled) {
+            $mode = $recipient->payoutMode;
+        } else {
+            $mode = TransferMode::where('country_id', $destination->id)->payout()
+                ->where('kind', TransferMode::KIND_CASH)->first();
+        }
+
+        $account = null;
+        if ($mode && $mode->needsAccount()) {
+            $given = trim((string) ($data['payout_account'] ?? ''));
+            if ($given !== '') {
+                $account = Phone::normalize($given, $destination);
+            } elseif ($recipient && (int) $recipient->payout_mode_id === (int) $mode->id && $recipient->payout_account) {
+                $account = $recipient->payout_account; // numéro enregistré par le bénéficiaire
+            } else {
+                $account = $recipientPhone;
+            }
+            if (!Phone::isPlausible($account)) {
+                throw new TransferException("Numéro {$mode->label} du bénéficiaire invalide.");
+            }
+        }
+
+        return [$mode, $account];
+    }
+
+    private function payoutAttributes(?TransferMode $mode, ?string $account): array
+    {
+        return [
+            'payout_mode_id' => optional($mode)->id,
+            'payout_provider' => $mode ? $mode->provider : TransferMode::PROVIDER_NISIS,
+            'payout_channel' => optional($mode)->channel,
+            'payout_account' => $account,
+            'payout_status' => null,
+        ];
+    }
+
+    /** Après financement : versement automatique si le bénéficiaire reçoit sur mobile money. */
+    private function afterFunded(Transaction $transaction): void
+    {
+        $transaction->loadMissing('payoutMode');
+        if (!$transaction->payoutMode || !$transaction->payoutMode->needsAccount() || !config('payments.auto_payout', true)) {
+            return;
+        }
+
+        try {
+            app(PaymentService::class)->dispatchPayout($transaction);
+        } catch (\Throwable $e) {
+            // Le versement pourra être relancé depuis le back-office : l'envoi reste valide.
+            Log::error('[TransactionService] versement automatique impossible', ['id' => $transaction->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
      * Écritures d'un envoi déjà débité du portefeuille de l'agent : débit agent + frais en commissions.
      * À appeler dans une transaction SQL, portefeuille agent déjà verrouillé et débité.
      */
@@ -631,6 +851,9 @@ class TransactionService
     {
         if (!$transaction) {
             throw new TransferException('Code invalide ou déjà utilisé.', 404);
+        }
+        if (in_array($transaction->payout_status, ['processing', 'succeeded'], true)) {
+            throw new TransferException('Cet envoi est versé sur le mobile money du bénéficiaire : pas de retrait en agence.', 409);
         }
         if ($transaction->status !== Transaction::STATUS_PENDING) {
             throw new TransferException('Ce transfert a déjà été traité (' . $transaction->status . ').', 409);
@@ -726,7 +949,12 @@ class TransactionService
 
     private function notifyCreated(Transaction $transaction, string $code): void
     {
-        $this->sendCodeSms($transaction, $code);
+        $transaction->loadMissing('payoutMode');
+        if ($transaction->payoutMode && $transaction->payoutMode->needsAccount()) {
+            $this->sendMobileMoneyNotice($transaction);
+        } else {
+            $this->sendCodeSms($transaction, $code);
+        }
 
         $this->safeSms('confirmation expéditeur', $transaction, function () use ($transaction) {
             $client = $transaction->client()->with('country')->first();
@@ -775,6 +1003,32 @@ class TransactionService
                 optional($transaction->client)->name ?? 'un client',
                 optional($transaction->destinationCountry)->phone_code,
                 'mt-wcode-' . $transaction->uuid . '-' . substr((string) $transaction->withdrawal_code_hash, 0, 12)
+            );
+        });
+    }
+
+    /** Bénéficiaire en mobile money : pas de code, l'argent arrive sur son portefeuille. */
+    private function sendMobileMoneyNotice(Transaction $transaction): void
+    {
+        $this->safeSms('avis mobile money', $transaction, function () use ($transaction) {
+            $transaction->loadMissing(['client', 'destinationCountry', 'payoutMode']);
+            $message = sprintf(
+                "NISI'S Transfert : %s vous envoie %s sur votre compte %s (%s). Ref %s.",
+                optional($transaction->client)->name ?? 'un client',
+                $this->money($transaction->amount, $transaction->currency),
+                $transaction->payoutMode->label,
+                $transaction->payout_account,
+                $transaction->reference
+            );
+            $contact = $this->contacts->phoneFor($transaction->destinationCountry);
+            if ($contact) {
+                $message .= " Contact NISI'S Transfert : {$contact}";
+            }
+            $this->smsService->sendSms(
+                (string) $transaction->recipient_phone,
+                $message,
+                optional($transaction->destinationCountry)->phone_code,
+                'mt-momo-' . $transaction->uuid
             );
         });
     }

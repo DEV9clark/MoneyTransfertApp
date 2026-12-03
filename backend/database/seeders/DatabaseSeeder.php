@@ -13,5 +13,8 @@ class DatabaseSeeder extends Seeder
             AdminSeeder::class,
             TariffSeeder::class,
         ]);
+
+        // Modes de transfert par défaut (NISI'S Direct partout, mobile money selon le pays).
+        \App\Models\TransferMode::seedDefaults();
     }
 }

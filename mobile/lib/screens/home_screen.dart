@@ -5,6 +5,7 @@ import '../services/api.dart';
 import '../utils/format.dart';
 import '../theme/brand.dart';
 import '../widgets/common.dart';
+import 'payout_preference_screen.dart';
 import 'send_screen.dart';
 import 'transfer_screen.dart';
 import 'welcome_screen.dart';
@@ -122,10 +123,20 @@ class _HomeScreenState extends State<HomeScreen> {
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'logout') _logout();
+              if (v == 'payout') _open(const PayoutPreferenceScreen());
             },
             itemBuilder: (_) => [
               if (me != null)
                 PopupMenuItem<String>(enabled: false, child: Text('${me.name}\n${me.phone}')),
+              PopupMenuItem<String>(
+                value: 'payout',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.account_balance_wallet_outlined),
+                  title: const Text('Recevoir mon argent'),
+                  subtitle: Text(me?.payoutMode?.label ?? 'Non choisi'),
+                ),
+              ),
               const PopupMenuItem<String>(value: 'logout', child: Text('Se déconnecter')),
             ],
           ),
@@ -183,8 +194,8 @@ class _ToPayBanner extends StatelessWidget {
       child: ListTile(
         onTap: onTap,
         leading: Icon(Icons.storefront, color: Colors.orange.shade800),
-        title: Text(count == 1 ? '1 envoi à payer en agence' : '$count envois à payer en agence'),
-        subtitle: const Text('Montrez le code de paiement à un agent.'),
+        title: Text(count == 1 ? '1 envoi à payer' : '$count envois à payer'),
+        subtitle: const Text("Payez dans l'application ou montrez le code à un agent."),
         trailing: const Icon(Icons.chevron_right),
       ),
     );
@@ -207,7 +218,7 @@ class _EmptyState extends StatelessWidget {
           const Text('Aucun envoi pour le moment', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           const Text(
-            '1. Préparez votre envoi ici\n2. Payez en espèces chez un agent\n3. Le bénéficiaire reçoit son code par SMS',
+            "1. Préparez votre envoi ici\n2. Payez dans l'app (mobile money, carte) ou chez un agent\n3. Le bénéficiaire reçoit l'argent (mobile money ou retrait en agence)",
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),

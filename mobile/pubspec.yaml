@@ -41,6 +41,8 @@ dependencies:
   printing: ^5.14.3
   # Formats des montants et des dates
   intl: ^0.20.3
+  # Ouvre la page de paiement Bictorys / FeexPay (Wave, carte…)
+  url_launcher: ^6.3.1
   provider: ^6.1.5+1
   shared_preferences: ^2.5.4
   google_fonts: ^6.1.0
@@ -90,6 +92,8 @@ flutter:
   assets:
     # Seul le logo est embarqué dans l'app (les grandes images restent hors du paquet).
     - assets/images/logo.png
+    # Logos officiels des opérateurs (wave.png, orange_money.png…) — voir assets/operators/LISEZMOI.md
+    - assets/operators/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
