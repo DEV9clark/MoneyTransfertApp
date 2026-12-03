@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "70eb90fb6a4721f9d2902d912f6b8310",
+    "content-hash": "150c388bab9e8bd88cd6c8f2958f199c",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -2294,6 +2294,62 @@
                 "source": "https://github.com/Masterminds/html5-php/tree/2.12.0"
             },
             "time": "2026-10-25T08:57:58+00:00"
+        },
+        {
+            "name": "money-transfer/inline-edit",
+            "version": "dev-develop",
+            "dist": {
+                "type": "path",
+                "url": "packages/inline-edit",
+                "reference": "fd41cbae98d8d1fb589d0aaee8862fdf88e1c062"
+            },
+            "require": {
+                "illuminate/http": "^8.0|^9.0|^10.0|^11.0",
+                "illuminate/support": "^8.0|^9.0|^10.0|^11.0",
+                "php": "^7.3|^8.0|^8.1|^8.2"
+            },
+            "require-dev": {
+                "orchestra/testbench": "^7.0|^8.0|^9.0",
+                "phpunit/phpunit": "^9.0|^10.0"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "MoneyTransfer\\InlineEdit\\InlineEditServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "MoneyTransfer\\InlineEdit\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "MoneyTransfer\\InlineEdit\\Tests\\": "tests/",
+                    "money-transfer\\inline-edit\\": "@dev"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Nisi's Transfert App",
+                    "email": "dev@nisistransfer.com"
+                }
+            ],
+            "description": "Édition inline générique pour Laravel - Double-clic pour éditer, sauvegarde automatique via API",
+            "keywords": [
+                "ajax",
+                "editable",
+                "inline-edit",
+                "laravel"
+            ],
+            "transport-options": {
+                "relative": true
+            }
         },
         {
             "name": "monolog/monolog",
@@ -8909,5 +8965,5 @@
         "php": "^7.3|^8.0"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.11.0"
 }
