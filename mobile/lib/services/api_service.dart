@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../config.dart';
+
 class ApiService {
-  // Use 10.0.2.2 for Android Emulator, localhost for iOS Simulator
-  static const String baseUrl = 'https://unwesternized-partis-lilli.ngrok-free.dev/api';
+  // Même URL que le reste de l'app : voir lib/config.dart (modifiable avec --dart-define=API_BASE_URL=...)
+  static const String baseUrl = AppConfig.apiBaseUrl;
   final storage = const FlutterSecureStorage();
 
   Future<String?> getToken() async {
