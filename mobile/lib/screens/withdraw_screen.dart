@@ -7,7 +7,7 @@ class WithdrawScreen extends StatefulWidget {
   const WithdrawScreen({super.key});
 
   @override
-  _WithdrawScreenState createState() => _WithdrawScreenState();
+  State<WithdrawScreen> createState() => _WithdrawScreenState();
 }
 
 class _WithdrawScreenState extends State<WithdrawScreen> with TickerProviderStateMixin {
@@ -112,12 +112,12 @@ class _WithdrawScreenState extends State<WithdrawScreen> with TickerProviderStat
           Positioned(
             top: -50,
             left: -50,
-            child: _buildAnimatedCircle(size.width * 0.5, AppTheme.primaryBlue.withOpacity(0.1)),
+            child: _buildAnimatedCircle(size.width * 0.5, AppTheme.primaryBlue.withValues(alpha: 0.1)),
           ),
           Positioned(
             top: size.height * 0.15,
             right: -30,
-            child: _buildAnimatedCircle(size.width * 0.3, AppTheme.accentTeal.withOpacity(0.05), delay: 1.0),
+            child: _buildAnimatedCircle(size.width * 0.3, AppTheme.accentTeal.withValues(alpha: 0.05), delay: 1.0),
           ),
 
           // 2. Main Scrollable Content
@@ -158,7 +158,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> with TickerProviderStat
                             const SizedBox(height: 10),
                             Text(
                               'Secure Transfer',
-                              style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 14),
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 14),
                             ),
                             const Spacer(),
                           ],
@@ -179,7 +179,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> with TickerProviderStat
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.3),
+                              color: Colors.black.withValues(alpha: 0.3),
                               blurRadius: 20,
                               offset: const Offset(0, -5),
                             ),
@@ -192,14 +192,14 @@ class _WithdrawScreenState extends State<WithdrawScreen> with TickerProviderStat
                             children: [
                               Text(
                                 'Transaction Code',
-                                style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 16, fontWeight: FontWeight.bold),
+                                style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 16, fontWeight: FontWeight.bold),
                               ),
                               const SizedBox(height: 10),
                               Container(
                                 decoration: BoxDecoration(
                                   color: AppTheme.darkBg,
                                   borderRadius: BorderRadius.circular(15),
-                                  border: Border.all(color: Colors.white.withOpacity(0.1)),
+                                  border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                                 ),
                                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
                                 child: TextField(
@@ -218,7 +218,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> with TickerProviderStat
                               const SizedBox(height: 20),
                               Text(
                                 'Enter the code received from the sender to verify and withdraw funds immediately.',
-                                style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 13),
+                                style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 13),
                               ),
 
                               const Spacer(),
@@ -234,7 +234,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> with TickerProviderStat
                                         borderRadius: BorderRadius.circular(20),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: AppTheme.primaryBlue.withOpacity(0.5),
+                                            color: AppTheme.primaryBlue.withValues(alpha: 0.5),
                                             blurRadius: 15,
                                             offset: const Offset(0, 8),
                                           ),

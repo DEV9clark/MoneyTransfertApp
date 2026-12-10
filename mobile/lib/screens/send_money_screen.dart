@@ -6,7 +6,7 @@ class SendMoneyScreen extends StatefulWidget {
   const SendMoneyScreen({super.key});
 
   @override
-  _SendMoneyScreenState createState() => _SendMoneyScreenState();
+  State<SendMoneyScreen> createState() => _SendMoneyScreenState();
 }
 
 class _SendMoneyScreenState extends State<SendMoneyScreen> {
@@ -153,7 +153,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                         borderRadius: BorderRadius.circular(15),
                         boxShadow: [
                             BoxShadow(
-                              color: AppTheme.primaryBlue.withOpacity(0.5),
+                              color: AppTheme.primaryBlue.withValues(alpha: 0.5),
                               blurRadius: 10,
                               offset: const Offset(0, 5),
                             ),

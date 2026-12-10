@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -276,7 +275,7 @@ class Api {
       'destination_country_id': destinationCountryId,
       'recipient_name': recipientName.trim(),
       'recipient_phone': recipientPhone.trim(),
-      if (payoutModeId != null) 'payout_mode_id': payoutModeId,
+      'payout_mode_id': ?payoutModeId,
       if (payoutAccount != null && payoutAccount.trim().isNotEmpty) 'payout_account': payoutAccount.trim(),
     }) as Map<String, dynamic>;
     return Transfer.fromJson(data['data'] as Map<String, dynamic>);

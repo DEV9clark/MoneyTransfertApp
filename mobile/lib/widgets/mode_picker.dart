@@ -35,7 +35,7 @@ class ModeLogo extends StatelessWidget {
         fit: BoxFit.contain,
         filterQuality: FilterQuality.medium,
         semanticLabel: mode.label,
-        errorBuilder: (_, __, ___) => fallback,
+        errorBuilder: (_, _, _) => fallback,
       ),
     );
   }
