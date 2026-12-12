@@ -6,7 +6,7 @@
  */
 
 document.addEventListener('DOMContentLoaded', async () => {
-    const api = new DashboardApi();
+    const api = new DashboardApi((window.APP_BASE || '') + '/');
     let transactionsData = [];
 
     // Currency Logic
@@ -19,7 +19,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // ============================================
     initInlineEdit({
         selector: '.editable-field',
-        apiEndpoint: (window.APP_BASE || '') + '/api/transactions',
+        apiEndpoint: (window.APP_BASE || '') + '/bo-api/inline/transactions',
         method: 'PATCH',
         onSave: (result, id, field, value) => {
             console.log('Transaction mise à jour:', { id, field, value });

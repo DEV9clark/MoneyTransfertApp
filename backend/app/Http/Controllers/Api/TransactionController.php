@@ -196,20 +196,41 @@ class TransactionController extends Controller
 
     public function calculateFees(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'amount' => 'required|numeric|min:0',
             'type' => 'nullable|string',
+            // Corridor : pays de l'agent → pays du bénéficiaire, selon le mode de réception.
+            'destination_country_id' => 'nullable|integer|exists:countries,id',
+            'payout_mode_id' => 'nullable|integer|exists:transfer_modes,id',
         ]);
 
-        $amount = (float) $request->amount;
+        $amount = (float) $data['amount'];
 
-        return $this->handle(function () use ($amount) {
-            $fee = $this->tariffService->calculateFee($amount, 'send');
+        return $this->handle(function () use ($request, $data, $amount) {
+            $agent = $request->user();
+            $destination = \App\Models\Country::find($data['destination_country_id'] ?? null);
+            if (!$destination) {
+                // Pas encore de destination choisie : estimation sur la grille du pays de l'agent vers lui-même.
+                $destination = $agent->countryRef;
+            }
+            $mode = !empty($data['payout_mode_id']) ? \App\Models\TransferMode::find($data['payout_mode_id']) : null;
+            if (!$destination) {
+                if (!config('transfer.corridor_fallback')) {
+                    throw new \App\Exceptions\TransferException('Choisissez le pays de destination.');
+                }
+                $fee = $this->tariffService->calculateFee($amount, 'send'); // ancienne grille générale (transition)
+
+                return response()->json(['amount' => $amount, 'fee' => $fee, 'withdraw_fee' => 0, 'receive_amount' => $amount,
+                    'total' => round($amount + $fee, 2)]);
+            }
+            $fees = $this->tariffService->corridorFees($agent->countryRef, $destination, $amount, optional($mode)->kind ?? 'cash_pickup');
 
             return response()->json([
                 'amount' => $amount,
-                'fee' => $fee,
-                'total' => round($amount + $fee, 2),
+                'fee' => $fees['fee'],
+                'withdraw_fee' => $fees['withdraw_fee'],
+                'receive_amount' => $fees['receive_amount'],
+                'total' => round($amount + $fees['fee'], 2),
             ]);
         });
     }

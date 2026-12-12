@@ -322,3 +322,52 @@ débité du total à l'encaissement in-app, crédité du montant au versement ; 
 5. App : `flutter pub get` (nouveau paquet `url_launcher`) puis `flutter run`.
 
 Tests : `tests/Feature/TransferModesTest.php` (10 tests, agrégateurs simulés).
+
+## Lot 11 — Tarifs par corridor + corrections de sécurité et de déploiement
+
+### Tarifs par corridor (pays d'envoi → pays de destination)
+- Chaque corridor a ses propres tranches (montant fixe ou %), pour **l'envoi** (payé par l'expéditeur)
+  et, si on le souhaite, pour **le retrait** (déduit du montant remis au bénéficiaire).
+- Une tranche peut viser un mode précis (retrait en agence / mobile money) ; sinon elle vaut pour tous les modes.
+- **Corridor sans tranche d'envoi = fermé : l'envoi est refusé** (agence et app).
+- Pays d'envoi = pays de l'agent (back-office) ou du client (app). **Un agent sans pays ne peut plus envoyer.**
+- Paramètres > Tarifs & frais : une carte par corridor (Ouvert/Fermé), « Ajouter une tranche »,
+  « Copier vers… » (propose le sens inverse), « Fermer ». La grille générale reste comme modèle à copier.
+- Le guichet, l'app, les reçus, les SMS et l'historique (filtre « pays d'envoi », export CSV) affichent
+  les frais de retrait et le montant que reçoit le bénéficiaire.
+- Corridors ouverts au départ : SN→TD, TD→SN, TD→BF, TD→CI, GA→SN, SN→GA, CM→SN, SN→CM, CG→SN, SN→CG.
+
+### Corrections
+- Le solde de l'agent est de nouveau contrôlé avant un envoi (le `if (false)` est supprimé).
+  Pour l'autoriser à passer en négatif : `TRANSFER_ALLOW_NEGATIVE_BALANCE=true` (déconseillé).
+- GraphQL : la mutation `updateTransaction` est supprimée et `updateClient` est réservé à l'admin.
+- Édition en ligne du tableau de bord : seuls le nom du client, le nom et le téléphone du bénéficiaire
+  sont modifiables ; un agent ne touche que ses opérations ; chaque correction est tracée (route `bo-api/inline/transactions/{id}`).
+- Les pages Clients et Tableau de bord fonctionnent sous `/nisistransfert` (appels en session, plus via `/api`).
+- Les routes sont mises en cache (`route:cache`, désormais bloquant dans `deploy.sh`) ; `deploy.sh` vide aussi
+  le cache GraphQL et redémarre les files d'attente.
+- `composer update-server-test|prod` appellent maintenant `deploy/deploy.sh` (fini le `git reset --hard` sur place).
+- nginx : en-tête HSTS ajouté (prod et test).
+- App : `mobile/tool/build_release.sh [prod|test] [android|ios]` construit l'app pour le bon serveur.
+
+### À faire de votre côté
+1. Serveur : déployer, puis `php artisan migrate --force` et `php artisan tariffs:open-corridors`.
+   Ensuite, corriger les pourcentages de chaque corridor dans Tarifs & frais. Au départ, ils sont copiés de la grille générale.
+2. Donner un pays à chaque agent (Paramètres > Utilisateurs).
+3. nginx : recopier `deploy/nginx/nisisbusiness.com.conf`, puis `sudo nginx -t && sudo systemctl reload nginx`.
+4. Nettoyage git : ces fichiers ne doivent plus être suivis (la clé Dexchange de `.env.mysql` reste dans
+   l'historique : **régénérez-la** dans votre espace Dexchange) :
+   ```
+   git rm --cached backend/.env.mysql backend/.env.postgres
+   git rm -r --cached backend/.composer
+   git rm --cached -r "Claude outputs"
+   ```
+5. Code mort, à supprimer quand vous voulez (plus rien ne s'en sert) :
+   ```
+   git rm backend/scripts/deploy.php backend/resources/views/example-inline-edit.blade.php \
+          mobile/lib/screens/login_screen.dart mobile/lib/screens/dashboard_screen.dart \
+          mobile/lib/screens/send_money_screen.dart mobile/lib/screens/withdraw_screen.dart \
+          mobile/lib/services/api_service.dart
+   ```
+
+Tests : `CorridorTariffTest` (6) et `TransactionInlineEditTest` réécrit (6). Suite complète : 67 tests, 0 échec.

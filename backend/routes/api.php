@@ -56,7 +56,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
     // Clients
     Route::get('/clients/search', [ClientController::class, 'search']);
-    Route::apiResource('/clients', ClientController::class);
+    Route::apiResource('/clients', ClientController::class)->names('api.clients');
 
     // Administration
     Route::middleware('admin')->prefix('admin')->group(function () {

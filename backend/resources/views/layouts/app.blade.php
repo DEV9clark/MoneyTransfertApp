@@ -438,7 +438,7 @@
     <script>
         initInlineEdit({
             selector: '.editable-field',
-            apiEndpoint: "{{ url('/api/transactions') }}"
+            apiEndpoint: "{{ url('/bo-api/inline/transactions') }}"
         });
     </script>
 </body>

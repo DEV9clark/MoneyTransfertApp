@@ -17,3 +17,6 @@ yarn-error.log
 .env.postgres
 .env.*.local
 /storage/logs/*.log
+
+# Cache Composer local (ne doit jamais être versionné)
+/.composer/

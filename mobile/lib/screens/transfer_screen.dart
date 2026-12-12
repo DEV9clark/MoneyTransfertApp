@@ -220,6 +220,10 @@ class _TransferScreenState extends State<TransferScreen> {
                           InfoRow('Montant envoyé', Fmt.money(t.amount, t.currency)),
                           InfoRow('Frais', Fmt.money(t.fee, t.currency)),
                           InfoRow('Total', Fmt.money(t.total, t.currency), strong: true),
+                          if (t.withdrawFee > 0) ...[
+                            InfoRow('Frais de retrait', '− ${Fmt.money(t.withdrawFee, t.currency)}'),
+                            InfoRow('Reçu par le bénéficiaire', Fmt.money(t.receiveAmount, t.currency)),
+                          ],
                           const Divider(),
                           InfoRow('Référence', t.reference),
                           InfoRow('Créé le', Fmt.dateTime(t.createdAt)),

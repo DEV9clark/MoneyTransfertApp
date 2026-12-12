@@ -25,6 +25,9 @@ class AuthServiceProvider extends ServiceProvider
     {
         $this->registerPolicies();
 
+        // Actions réservées aux administrateurs (ex. mutation GraphQL updateClient)
+        Gate::define('admin', fn ($user) => $user->role === 'admin');
+
         //
     }
 }

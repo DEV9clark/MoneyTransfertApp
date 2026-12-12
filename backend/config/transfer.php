@@ -23,6 +23,12 @@ return [
     'show_code_to_agent' => (bool) env('TRANSFER_SHOW_CODE_TO_AGENT', false),
 
     // Plafonds (lutte anti-blanchiment). 0 = pas de plafond.
+    // Float des agents : false = un envoi est refusé si le solde de l'agent ne couvre pas le total (recommandé).
+    'allow_negative_balance' => (bool) env('TRANSFER_ALLOW_NEGATIVE_BALANCE', false),
+
+    // Corridor sans tarif : false = envoi refusé (production). true = ancienne grille générale (tests / transition).
+    'corridor_fallback' => (bool) env('TRANSFER_CORRIDOR_FALLBACK', false),
+
     // Arrondi des frais calculés (0 = unité, adapté au XOF).
     'fee_decimals' => (int) env('TRANSFER_FEE_DECIMALS', 0),
 

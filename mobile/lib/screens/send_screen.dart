@@ -77,6 +77,7 @@ class _SendScreenState extends State<SendScreen> {
             ?? _modes.where((m) => m.id == _mode?.id).firstOrNull
             ?? (_modes.isNotEmpty ? _modes.first : null);
       });
+      _requote();
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -113,6 +114,7 @@ class _SendScreenState extends State<SendScreen> {
           final match = _modes.where((m) => m.id == pref.mode?.id).firstOrNull;
           if (match != null) _mode = match;
         });
+        _requote();
       } catch (_) {
         // Simple confort : on ignore les erreurs de cette vérification.
       }
@@ -162,6 +164,12 @@ class _SendScreenState extends State<SendScreen> {
   bool get _usesRecipientNumber =>
       _mode != null && _pref?.mode?.id == _mode!.id && _pref!.usesOtherNumber && _account.text.trim().isEmpty;
 
+  /// Le corridor ou le mode a changé : les frais changent aussi.
+  void _requote() {
+    final amount = Fmt.parseAmount(_amount.text);
+    if (amount != null && amount > 0) _fetchQuote(amount);
+  }
+
   void _onAmountChanged() {
     _debounce?.cancel();
     final amount = Fmt.parseAmount(_amount.text);
@@ -178,7 +186,7 @@ class _SendScreenState extends State<SendScreen> {
   Future<void> _fetchQuote(double amount) async {
     setState(() => _quoting = true);
     try {
-      final q = await _api.quote(amount);
+      final q = await _api.quote(amount, destinationCountryId: _countryId, payoutModeId: _mode?.id);
       if (!mounted || Fmt.parseAmount(_amount.text) != amount) return;
       setState(() {
         _quote = q;
@@ -229,6 +237,8 @@ class _SendScreenState extends State<SendScreen> {
             InfoRow('Montant envoyé', Fmt.money(quote.amount, quote.currency)),
             InfoRow('Frais', Fmt.money(quote.fee, quote.currency)),
             InfoRow('Total à payer', Fmt.money(quote.total, quote.currency), strong: true),
+            if (quote.withdrawFee > 0)
+              InfoRow('Le bénéficiaire reçoit', Fmt.money(quote.receiveAmount, quote.currency)),
             const SizedBox(height: 16),
             PrimaryButton(label: 'Confirmer', icon: Icons.check, onPressed: () => Navigator.pop(ctx, true)),
           ],
@@ -329,7 +339,10 @@ class _SendScreenState extends State<SendScreen> {
                       modes: _modes,
                       selectedId: _mode?.id,
                       recommendedId: _pref?.mode?.id,
-                      onSelected: (m) => setState(() => _mode = m),
+                      onSelected: (m) {
+                        setState(() => _mode = m);
+                        _requote();
+                      },
                     ),
                   if (_mode?.needsAccount == true) ...[
                     const SizedBox(height: 4),
@@ -375,6 +388,10 @@ class _SendScreenState extends State<SendScreen> {
                           children: [
                             InfoRow('Frais', Fmt.money(_quote!.fee, _quote!.currency)),
                             InfoRow('Total à payer', Fmt.money(_quote!.total, _quote!.currency), strong: true),
+                            if (_quote!.withdrawFee > 0) ...[
+                              InfoRow('Frais de retrait', '− ${Fmt.money(_quote!.withdrawFee, _quote!.currency)}'),
+                              InfoRow('Le bénéficiaire reçoit', Fmt.money(_quote!.receiveAmount, _quote!.currency)),
+                            ],
                           ],
                         ),
                       ),

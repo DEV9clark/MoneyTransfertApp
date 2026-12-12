@@ -38,7 +38,7 @@ class TransactionListController extends Controller
             ->selectRaw('currency, COUNT(*) as n, SUM(amount) as amount, SUM(fee_amount) as fees')
             ->groupBy('currency')->get();
 
-        $transactions = $query->with(['client', 'destinationCountry', 'creator', 'payer', 'payoutMode'])
+        $transactions = $query->with(['client', 'destinationCountry', 'originCountry', 'creator', 'payer', 'payoutMode'])
             ->paginate($filters['per_page'])
             ->withQueryString();
 
@@ -60,13 +60,13 @@ class TransactionListController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $filters = $this->filters($request);
-        $query = $this->query($request->user(), $filters)->with(['client', 'destinationCountry', 'creator', 'payer', 'payoutMode']);
+        $query = $this->query($request->user(), $filters)->with(['client', 'destinationCountry', 'originCountry', 'creator', 'payer', 'payoutMode']);
 
         return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // BOM : accents corrects dans Excel
             fputcsv($out, ['Date', 'Référence', 'Type', 'Statut', 'Canal', 'Client', 'Tél. client', 'Bénéficiaire', 'Tél. bénéficiaire',
-                'Destination', 'Mode de réception', 'N° portefeuille', 'Statut versement', 'Montant', 'Frais', 'Total', 'Devise', 'Agent envoi', 'Agent paiement', 'Payé le'], ';');
+                'Pays d\'envoi', 'Destination', 'Mode de réception', 'N° portefeuille', 'Statut versement', 'Montant', 'Frais', 'Total', 'Frais de retrait', 'Devise', 'Agent envoi', 'Agent paiement', 'Payé le'], ';');
 
             $query->chunk(500, function ($rows) use ($out) {
                 foreach ($rows as $t) {
@@ -80,6 +80,7 @@ class TransactionListController extends Controller
                         optional($t->client)->phone,
                         $t->recipient_name,
                         $t->recipient_phone,
+                        optional($t->originCountry)->name,
                         optional($t->destinationCountry)->name ?? $t->destination,
                         optional($t->payoutMode)->label,
                         $t->payout_account,
@@ -87,6 +88,7 @@ class TransactionListController extends Controller
                         $t->amount,
                         $t->fee_amount,
                         $t->total_amount,
+                        $t->withdraw_fee,
                         $t->currency,
                         optional($t->creator)->name,
                         optional($t->payer)->name,
@@ -105,6 +107,7 @@ class TransactionListController extends Controller
             'status' => 'nullable|in:' . implode(',', array_keys(self::STATUSES)),
             'type' => 'nullable|in:' . implode(',', array_keys(self::TYPES)),
             'country' => 'nullable|integer',
+            'origin' => 'nullable|integer',
             'agent' => 'nullable|integer',
             'channel' => 'nullable|in:' . Transaction::CHANNEL_AGENT . ',' . Transaction::CHANNEL_CLIENT_APP,
             'from' => 'nullable|date',
@@ -113,7 +116,7 @@ class TransactionListController extends Controller
         ]);
 
         return array_merge([
-            'q' => null, 'status' => null, 'type' => null, 'country' => null, 'agent' => null,
+            'q' => null, 'status' => null, 'type' => null, 'country' => null, 'origin' => null, 'agent' => null,
             'channel' => null, 'from' => null, 'to' => null,
         ], array_filter($data, fn ($v) => $v !== null && $v !== ''), ['per_page' => (int) ($data['per_page'] ?? 25)]);
     }
@@ -138,6 +141,7 @@ class TransactionListController extends Controller
             ->when($f['status'], fn ($q, $v) => $q->where('status', $v))
             ->when($f['type'], fn ($q, $v) => $q->where('type', $v))
             ->when($f['country'], fn ($q, $v) => $q->where('destination_country_id', $v))
+            ->when($f['origin'], fn ($q, $v) => $q->where('origin_country_id', $v))
             ->when($f['channel'], fn ($q, $v) => $q->where('channel', $v))
             ->when($f['from'], fn ($q, $v) => $q->whereDate('created_at', '>=', $v))
             ->when($f['to'], fn ($q, $v) => $q->whereDate('created_at', '<=', $v))

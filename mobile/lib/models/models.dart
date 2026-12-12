@@ -123,19 +123,32 @@ class RecipientPreference {
       );
 }
 
+/// Devis d'un envoi sur un corridor (pays de l'expéditeur → pays du bénéficiaire).
 class Quote {
   final double amount;
   final double fee;
   final double total;
   final String currency;
+  /// Frais de retrait (facultatifs), déduits du montant reçu par le bénéficiaire.
+  final double withdrawFee;
+  final double receiveAmount;
 
-  const Quote({required this.amount, required this.fee, required this.total, required this.currency});
+  const Quote({
+    required this.amount,
+    required this.fee,
+    required this.total,
+    required this.currency,
+    this.withdrawFee = 0,
+    double? receiveAmount,
+  }) : receiveAmount = receiveAmount ?? amount;
 
   factory Quote.fromJson(Map<String, dynamic> j) => Quote(
         amount: _d(j['amount']),
         fee: _d(j['fee']),
         total: _d(j['total']),
         currency: '${j['currency'] ?? 'XOF'}',
+        withdrawFee: _d(j['withdraw_fee']),
+        receiveAmount: j['receive_amount'] == null ? null : _d(j['receive_amount']),
       );
 }
 
@@ -193,6 +206,9 @@ class Transfer {
   /// Paiement dans l'app : null | pending | succeeded | failed
   final String? payinStatus;
   final String? payinUrl;
+  /// Frais de retrait déduits du montant envoyé ; montant réellement reçu par le bénéficiaire.
+  final double withdrawFee;
+  final double? receiveAmountRaw;
 
   const Transfer({
     required this.uuid,
@@ -218,7 +234,11 @@ class Transfer {
     this.payoutStatus,
     this.payinStatus,
     this.payinUrl,
+    this.withdrawFee = 0,
+    this.receiveAmountRaw,
   });
+
+  double get receiveAmount => receiveAmountRaw ?? amount - withdrawFee;
 
   bool get isMobileMoney => payoutMode?.needsAccount == true;
   bool get payinPending => status == TransferStatus.awaitingPayment && payinStatus == 'pending';
@@ -247,5 +267,7 @@ class Transfer {
         payoutStatus: j['payout_status']?.toString(),
         payinStatus: j['payin_status']?.toString(),
         payinUrl: j['payin_url']?.toString(),
+        withdrawFee: _d(j['withdraw_fee']),
+        receiveAmountRaw: j['receive_amount'] == null ? null : _d(j['receive_amount']),
       );
 }

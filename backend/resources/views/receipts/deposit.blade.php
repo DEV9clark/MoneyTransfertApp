@@ -24,6 +24,10 @@
         <tr><td>Montant envoyé (à remettre au bénéficiaire)</td><td class="num">{{ $fmt($t->amount) }}</td></tr>
         <tr><td>Frais d'envoi</td><td class="num">{{ $fmt($t->fee_amount) }}</td></tr>
         <tr class="total"><td>TOTAL PAYÉ PAR L'EXPÉDITEUR</td><td class="num">{{ $fmt($t->total_amount) }}</td></tr>
+        @if($t->withdraw_fee > 0)
+        <tr><td>Frais de retrait (déduits à la réception)</td><td class="num">{{ $fmt($t->withdraw_fee) }}</td></tr>
+        <tr><td>Le bénéficiaire recevra</td><td class="num">{{ $fmt($t->payoutAmount()) }}</td></tr>
+        @endif
     </table>
     <div class="words">Arrêté le présent reçu à la somme de : {{ $amountInWords }}.</div>
 

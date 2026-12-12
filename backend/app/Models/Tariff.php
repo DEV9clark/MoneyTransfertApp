@@ -9,7 +9,13 @@ class Tariff extends Model
     public const FEE_FIXED = 'fixed';
     public const FEE_PERCENT = 'percent';
 
-    protected $fillable = ['type', 'fee_type', 'min_amount', 'max_amount', 'fee_amount', 'fee_percent'];
+    /** Modes de réception pour lesquels un tarif peut être spécifique (null = tous). */
+    public const PAYOUT_KINDS = ['cash_pickup', 'mobile_money'];
+
+    protected $fillable = [
+        'origin_country_id', 'destination_country_id', 'type', 'payout_kind',
+        'fee_type', 'min_amount', 'max_amount', 'fee_amount', 'fee_percent',
+    ];
 
     protected $attributes = [
         'fee_type' => self::FEE_FIXED,
@@ -22,6 +28,22 @@ class Tariff extends Model
         'fee_amount' => 'float',
         'fee_percent' => 'float',
     ];
+
+    public function origin()
+    {
+        return $this->belongsTo(Country::class, 'origin_country_id');
+    }
+
+    public function destination()
+    {
+        return $this->belongsTo(Country::class, 'destination_country_id');
+    }
+
+    /** Tranches d'un corridor (null, null = ancienne grille générale). */
+    public function scopeCorridor($query, ?int $originId, ?int $destinationId)
+    {
+        return $query->where('origin_country_id', $originId)->where('destination_country_id', $destinationId);
+    }
 
     public function isPercent(): bool
     {

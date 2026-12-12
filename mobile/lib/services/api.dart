@@ -234,8 +234,13 @@ class Api {
   // Transferts
   // ---------------------------------------------------------------------------
 
-  Future<Quote> quote(double amount) async =>
-      Quote.fromJson(await _post('/quote', {'amount': amount}) as Map<String, dynamic>);
+  /// Devis sur le corridor : mon pays → pays du bénéficiaire, selon le mode de réception.
+  Future<Quote> quote(double amount, {int? destinationCountryId, int? payoutModeId}) async =>
+      Quote.fromJson(await _post('/quote', {
+        'amount': amount,
+        'destination_country_id': ?destinationCountryId,
+        'payout_mode_id': ?payoutModeId,
+      }) as Map<String, dynamic>);
 
   /// Le bénéficiaire a-t-il choisi un mode de réception (s'il a un compte NISI'S) ?
   Future<RecipientPreference> recipientPreference(int countryId, String phone) async {

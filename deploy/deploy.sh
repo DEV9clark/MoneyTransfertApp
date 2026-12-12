@@ -175,8 +175,8 @@ do_deploy() {
     artisan config:cache
     artisan view:cache
     artisan event:cache >/dev/null 2>&1 || true
-    # route:cache échoue tant que routes/web.php contient des closures : non bloquant
-    artisan route:cache >/dev/null 2>&1 && ok "route:cache" || warn "route:cache ignoré (closures dans les routes)"
+    artisan route:cache                       # plus de closures depuis le lot 11 : bloquant
+    artisan lighthouse:clear-cache >/dev/null # schéma GraphQL de la nouvelle release
 
     trap - ERR
 
@@ -185,6 +185,8 @@ do_deploy() {
     switch_current "$base" "$RELEASE"
     reload_php
     ok "$env pointe maintenant sur $short"
+    # Les workers de file d'attente rechargent le nouveau code à la fin de leur tâche
+    artisan queue:restart >/dev/null 2>&1 || true
 
     # 9. Vérification + rollback automatique
     if ! health_check "$env"; then

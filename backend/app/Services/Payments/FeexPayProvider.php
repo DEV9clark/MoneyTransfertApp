@@ -116,7 +116,7 @@ class FeexPayProvider implements PaymentProvider
         if (!$this->isConfigured()) {
             return PaymentResult::failed('Versement FeexPay non configuré (FEEXPAY_API_KEY / FEEXPAY_SHOP_ID).');
         }
-        $amount = (int) round($transaction->amount);
+        $amount = (int) round($transaction->payoutAmount());
         if ($error = $this->amountError($amount)) {
             return PaymentResult::failed($error);
         }

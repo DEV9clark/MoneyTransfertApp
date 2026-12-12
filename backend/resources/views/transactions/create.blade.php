@@ -342,6 +342,7 @@
         if (payoutModes.length <= 1) {
             selectedPayoutMode = payoutModes[0] || null;
             section.classList.add('hidden');
+            calculateFees();
             return;
         }
         const box = document.getElementById('payout_mode_options');
@@ -363,6 +364,7 @@
 
     function selectPayoutMode(m) {
         selectedPayoutMode = m;
+        calculateFees();
         document.getElementById('payout_account_group').classList.toggle('hidden', !m.needs_account);
         document.getElementById('payout_account_label').textContent = `{{ __('Wallet number') }} ${m.label}`;
     }
@@ -634,7 +636,11 @@
             const res = await fetch("{{ url('/bo-api/transactions/calculate-fees') }}", {
                 method: 'POST',
                 headers: jsonHeaders,
-                body: JSON.stringify({ amount, type })
+                body: JSON.stringify({
+                    amount, type,
+                    destination_country_id: document.getElementById('destination').value || null,
+                    payout_mode_id: selectedPayoutMode ? selectedPayoutMode.id : null,
+                })
             });
 
             const data = await res.json();
@@ -644,7 +650,10 @@
                 return;
             }
             document.getElementById('total_amount').value = new Intl.NumberFormat('fr-FR').format(data.total);
-            document.getElementById('fee_display').innerText = `Fee: ${new Intl.NumberFormat('fr-FR').format(data.fee)}`;
+            const nf = new Intl.NumberFormat('fr-FR');
+            document.getElementById('fee_display').innerText = data.withdraw_fee > 0
+                ? `Frais : ${nf.format(data.fee)} · retrait : ${nf.format(data.withdraw_fee)} · le bénéficiaire reçoit ${nf.format(data.receive_amount)}`
+                : `Frais : ${nf.format(data.fee)}`;
         } catch (e) {
             console.error(e);
         }

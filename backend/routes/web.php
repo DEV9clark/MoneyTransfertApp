@@ -20,12 +20,9 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-Route::get('/', function () {
-    return view('login');
-});
-Route::get('/login', function () {
-    return view('login');
-})->name('login');
+// Pages simples sans fonction anonyme : les routes peuvent être mises en cache (php artisan route:cache).
+Route::view('/', 'login');
+Route::view('/login', 'login')->name('login');
 
 Route::post('/login', [WebAuthController::class, 'login'])->middleware('throttle:login');
 Route::post('/logout', [WebAuthController::class, 'logout'])->name('logout');
@@ -34,25 +31,18 @@ Route::post('/logout', [WebAuthController::class, 'logout'])->name('logout');
 Route::get('/lang/{locale}', [App\Http\Controllers\LanguageController::class, 'switch'])->name('lang.switch');
 
 // Page de retour après un paiement par carte / page hébergée de l'agrégateur (client de l'app, non connecté)
-Route::get('payments/return', fn () => view('payments.return'))->name('payments.return');
+Route::view('payments/return', 'payments.return')->name('payments.return');
 
 Route::middleware(['auth', 'active'])->group(function () {
-    Route::get('/dashboard', function () {
-        return view('dashboard');
-    })->name('dashboard');
-
-    Route::get('/clients', function () {
-        return view('clients.index');
-    })->name('clients.index');
+    Route::view('/dashboard', 'dashboard')->name('dashboard');
+    Route::view('/clients', 'clients.index')->name('clients.index');
 
     // Liste complète des transactions (« Voir tout » du tableau de bord) + export CSV
     Route::get('/transactions/history', [TransactionListController::class, 'index'])->name('transactions.index');
     Route::get('/transactions/history/export', [TransactionListController::class, 'export'])
         ->middleware('throttle:10,1')->name('transactions.export');
 
-    Route::get('/transactions', function () {
-        return view('transactions.create');
-    })->name('transactions.create');
+    Route::view('/transactions', 'transactions.create')->name('transactions.create');
 
     // Reçus PDF (ouverts dans un nouvel onglet pour impression)
     Route::get('/transactions/{transaction:uuid}/receipt/{kind}', [ReceiptController::class, 'show'])
@@ -65,8 +55,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('countries', [CountryController::class, 'index']);
         // Modes de réception d'un pays (formulaire d'envoi au guichet)
         Route::get('countries/{country}/modes', [\App\Http\Controllers\Api\Client\TransferController::class, 'modes']);
+        // Édition en ligne du tableau de bord (corrections de noms uniquement)
+        Route::patch('inline/transactions/{id}', [\App\Http\Controllers\Api\TransactionInlineEditController::class, 'update'])
+            ->whereNumber('id');
         Route::get('clients/search', [ClientController::class, 'search']);
-        Route::apiResource('clients', ClientController::class);
+        Route::apiResource('clients', ClientController::class)->names('bo.clients');
 
         Route::get('transactions', [TransactionController::class, 'history']);
         Route::get('transactions/stats', [TransactionController::class, 'stats']);
@@ -106,6 +99,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('tariffs', [TariffController::class, 'store'])->name('tariffs.store');
         Route::put('tariffs/{tariff}', [TariffController::class, 'update'])->name('tariffs.update');
         Route::delete('tariffs/{tariff}', [TariffController::class, 'destroy'])->name('tariffs.destroy');
+        Route::post('tariffs/copy', [TariffController::class, 'copy'])->name('tariffs.copy');
+        Route::post('tariffs/close-corridor', [TariffController::class, 'destroyCorridor'])->name('tariffs.close-corridor');
     });
 
     // Mon profil (tout utilisateur connecté)

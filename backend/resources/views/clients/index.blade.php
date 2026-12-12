@@ -104,7 +104,7 @@
     // ============================================
     initInlineEdit({
         selector: '.editable-field',
-        apiEndpoint: "{{ url('/api/clients') }}",
+        apiEndpoint: "{{ url('/bo-api/clients') }}",
         method: 'PATCH',
         onSave: (result, id, field, value) => {
             console.log('Client mise à jour:', { id, field, value });

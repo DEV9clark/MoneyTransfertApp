@@ -60,29 +60,13 @@
         "post-create-project-cmd": [
             "@php artisan key:generate --ansi"
         ],
-
         "update-server-test": [
-            "@php scripts/deploy.php guard test",
-            "git fetch origin",
-            "git reset --hard origin/develop",
-            "@php scripts/deploy.php env APP_ENV=staging APP_DEBUG=false APP_URL=https://nisisbusiness.com/nisistransfert-test",
-            "@update-server-finish"
+            "Composer\\Config::disableProcessTimeout",
+            "bash ../deploy/deploy.sh test"
         ],
         "update-server-prod": [
-            "@php scripts/deploy.php guard prod",
-            "git fetch origin",
-            "git reset --hard origin/production",
-            "@php scripts/deploy.php env APP_ENV=production APP_DEBUG=false CLIENT_OTP_DEBUG=false",
-            "@update-server-finish"
-        ],
-        "update-server-finish": [
-            "@php artisan config:clear",
-            "@composer install --no-dev --optimize-autoloader --no-interaction",
-            "@php artisan migrate --force",
-            "@php artisan config:cache",
-            "@php artisan view:cache",
-            "@php artisan lighthouse:clear-cache",
-            "@php artisan queue:restart"
+            "Composer\\Config::disableProcessTimeout",
+            "bash ../deploy/deploy.sh prod"
         ],
         "update_server_test": [
             "@update-server-test"
@@ -102,5 +86,9 @@
         "sort-packages": true
     },
     "minimum-stability": "dev",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "scripts-descriptions": {
+        "update-server-test": "Déploie la branche develop sur le serveur de test (via deploy/deploy.sh)",
+        "update-server-prod": "Promeut en production le commit validé en test (via deploy/deploy.sh)"
+    }
 }

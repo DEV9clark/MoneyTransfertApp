@@ -27,5 +27,7 @@
         <server name="QUEUE_CONNECTION" value="sync"/>
         <server name="SESSION_DRIVER" value="array"/>
         <server name="TELESCOPE_ENABLED" value="false"/>
+        <!-- Anciens tests sans corridor : grille générale en secours (les tests de corridors le désactivent) -->
+        <server name="TRANSFER_CORRIDOR_FALLBACK" value="true"/>
     </php>
 </phpunit>

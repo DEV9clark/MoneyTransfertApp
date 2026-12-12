@@ -37,14 +37,10 @@ type Mutation {
         email: String @rules(apply: ["sometimes", "email", "max:255"])
         phone: String @rules(apply: ["sometimes", "string", "max:20"])
         address: String @rules(apply: ["sometimes", "string", "max:255"])
-    ): Client @update @guard(with: ["web"])
+    ): Client @update @guard(with: ["web"]) @can(ability: "admin")
     
-    updateTransaction(
-        id: ID! @rules(apply: ["required", "exists:transactions,id"])
-        reference: String @rules(apply: ["sometimes", "string", "max:255"])
-        status: String @rules(apply: ["sometimes", "string", "in:pending,completed,failed,cancelled"])
-        type: String @rules(apply: ["sometimes", "string", "max:50"])
-    ): Transaction @update @guard(with: ["web"])
+    # updateTransaction supprimée : le statut et les montants ne changent QUE par les services
+    # (envoi, retrait, annulation), qui tiennent la comptabilité.
 }
 
 type User {

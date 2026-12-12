@@ -20,7 +20,11 @@
 
     <h3>Montant payé</h3>
     <table class="amounts">
-        <tr class="total"><td>MONTANT REMIS AU BÉNÉFICIAIRE</td><td class="num">{{ $fmt($t->amount) }}</td></tr>
+        @if($t->withdraw_fee > 0)
+        <tr><td>Montant transféré</td><td class="num">{{ $fmt($t->amount) }}</td></tr>
+        <tr><td>Frais de retrait</td><td class="num">- {{ $fmt($t->withdraw_fee) }}</td></tr>
+        @endif
+        <tr class="total"><td>MONTANT REMIS AU BÉNÉFICIAIRE</td><td class="num">{{ $fmt($t->payoutAmount()) }}</td></tr>
     </table>
     <div class="words">Soit : {{ $amountInWords }}.</div>
 
@@ -32,7 +36,7 @@
 
     <div class="notice">
         Je soussigné(e), <strong>{{ $t->recipient_name }}</strong>, reconnais avoir reçu ce jour la somme de
-        <strong>{{ $fmt($t->amount) }}</strong> au titre du transfert <strong>{{ $t->reference }}</strong>,
+        <strong>{{ $fmt($t->payoutAmount()) }}</strong> au titre du transfert <strong>{{ $t->reference }}</strong>,
         après vérification de mon identité. Le code de retrait a été utilisé et n'est plus valable.
     </div>
 

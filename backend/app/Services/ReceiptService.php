@@ -52,7 +52,7 @@ class ReceiptService
         AuditLogger::log($action, $transaction, ['print' => $previousPrints + 1]);
 
         $number = $kind === self::DEPOSIT ? $transaction->sender_receipt_number : $transaction->payout_receipt_number;
-        $amountForWords = $kind === self::DEPOSIT ? $transaction->total_amount : $transaction->amount;
+        $amountForWords = $kind === self::DEPOSIT ? $transaction->total_amount : $transaction->payoutAmount();
 
         $data = [
             't' => $transaction,

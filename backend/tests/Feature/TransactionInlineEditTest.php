@@ -2,151 +2,95 @@
 
 namespace Tests\Feature;
 
+use App\Models\Client;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Models\Wallet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
+/**
+ * Édition en ligne du tableau de bord : seules les corrections de noms sont permises,
+ * jamais les montants ni le statut.
+ */
 class TransactionInlineEditTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected $user;
-    protected $transaction;
+    private User $agent;
+    private Transaction $transaction;
 
     protected function setUp(): void
     {
         parent::setUp();
-        
-        // Créer un utilisateur pour l'authentification
-        $this->user = User::factory()->create();
-        
-        // Créer une transaction de test
-        $this->transaction = Transaction::factory()->create([
-            'reference' => 'TXN001',
-            'type' => 'envoi',
-            'amount' => 50000,
-            'currency' => 'XOF',
-            'status' => 'pending'
+        $this->agent = User::create(['name' => 'Agent', 'email' => 'agent@test.com', 'password' => bcrypt('password'), 'role' => 'agent']);
+        $wallet = Wallet::create(['uuid' => (string) Str::uuid(), 'user_id' => $this->agent->id, 'type' => 'agent', 'currency' => 'XOF', 'balance' => 0]);
+        $client = Client::create(['uuid' => (string) Str::uuid(), 'name' => 'Awa Dop', 'phone' => '771112233']);
+        $this->transaction = Transaction::create([
+            'uuid' => (string) Str::uuid(), 'reference' => 'TXN001', 'type' => 'send', 'status' => 'pending',
+            'sender_wallet_id' => $wallet->id, 'created_by' => $this->agent->id, 'client_id' => $client->id,
+            'amount' => 50000, 'fee_amount' => 1000, 'total_amount' => 51000, 'currency' => 'XOF',
+            'recipient_name' => 'Moussa', 'recipient_phone' => '761112233',
         ]);
     }
 
     /** @test */
-    public function it_can_update_a_transaction_field()
+    public function it_corrects_the_client_and_recipient_names()
     {
-        $response = $this->actingAs($this->user, 'sanctum')
-            ->patchJson("/api/transactions/{$this->transaction->id}", [
-                'reference' => 'TXN002'
-            ]);
+        $this->actingAs($this->agent)
+            ->patchJson("/bo-api/inline/transactions/{$this->transaction->id}", ['client.name' => 'Awa Diop'])
+            ->assertOk()->assertJson(['success' => true]);
+        $this->assertSame('Awa Diop', $this->transaction->client->fresh()->name);
 
-        $response->assertStatus(200)
-            ->assertJson([
-                'success' => true,
-                'message' => 'Transaction mise à jour avec succès'
-            ]);
-
-        $this->assertDatabaseHas('transactions', [
-            'id' => $this->transaction->id,
-            'reference' => 'TXN002'
-        ]);
+        $this->patchJson("/bo-api/inline/transactions/{$this->transaction->id}", ['recipient_name' => 'Moussa Fall'])->assertOk();
+        $this->assertSame('Moussa Fall', $this->transaction->fresh()->recipient_name);
     }
 
     /** @test */
-    public function it_validates_field_data()
+    public function amounts_status_and_reference_cannot_be_changed()
     {
-        $response = $this->actingAs($this->user, 'sanctum')
-            ->patchJson("/api/transactions/{$this->transaction->id}", [
-                'amount' => -100 // Montant négatif invalide
-            ]);
-
-        $response->assertStatus(422)
-            ->assertJson([
-                'success' => false
-            ]);
+        $this->actingAs($this->agent);
+        foreach (['amount' => 1, 'status' => 'completed', 'reference' => 'X', 'fee_amount' => 0] as $field => $value) {
+            $this->patchJson("/bo-api/inline/transactions/{$this->transaction->id}", [$field => $value])->assertStatus(422);
+        }
+        $fresh = $this->transaction->fresh();
+        $this->assertSame('pending', $fresh->status);
+        $this->assertEquals(50000, $fresh->amount);
     }
 
     /** @test */
-    public function it_returns_404_for_non_existent_transaction()
+    public function it_validates_the_value()
     {
-        $response = $this->actingAs($this->user, 'sanctum')
-            ->patchJson("/api/transactions/99999", [
-                'reference' => 'TXN003'
-            ]);
+        $this->actingAs($this->agent)
+            ->patchJson("/bo-api/inline/transactions/{$this->transaction->id}", ['recipient_name' => ''])
+            ->assertStatus(422);
+    }
 
-        $response->assertStatus(404)
-            ->assertJson([
-                'success' => false,
-                'message' => 'Transaction non trouvée'
-            ]);
+    /** @test */
+    public function another_agent_cannot_edit_and_unknown_id_is_404()
+    {
+        $other = User::create(['name' => 'Autre', 'email' => 'other@test.com', 'password' => bcrypt('password'), 'role' => 'agent']);
+        $this->actingAs($other)
+            ->patchJson("/bo-api/inline/transactions/{$this->transaction->id}", ['recipient_name' => 'Pirate'])
+            ->assertStatus(404);
+        $this->patchJson('/bo-api/inline/transactions/999999', ['recipient_name' => 'X'])->assertStatus(404);
     }
 
     /** @test */
     public function it_requires_authentication()
     {
-        $response = $this->patchJson("/api/transactions/{$this->transaction->id}", [
-            'reference' => 'TXN004'
-        ]);
-
-        $response->assertStatus(401);
+        $this->patchJson("/bo-api/inline/transactions/{$this->transaction->id}", ['recipient_name' => 'X'])->assertStatus(401);
     }
 
     /** @test */
-    public function it_can_update_nested_client_field()
+    public function graphql_cannot_change_a_transaction_and_update_client_is_admin_only()
     {
-        // Créer un client associé
-        $client = \App\Models\Client::factory()->create([
-            'name' => 'Jean Dupont'
-        ]);
-        
-        $this->transaction->update(['client_id' => $client->id]);
-
-        $response = $this->actingAs($this->user, 'sanctum')
-            ->patchJson("/api/transactions/{$this->transaction->id}", [
-                'client.name' => 'Marie Martin'
-            ]);
-
-        $response->assertStatus(200);
-
-        $this->assertDatabaseHas('clients', [
-            'id' => $client->id,
-            'name' => 'Marie Martin'
-        ]);
-    }
-
-    /** @test */
-    public function it_can_bulk_update_transactions()
-    {
-        $transaction2 = Transaction::factory()->create();
-
-        $response = $this->actingAs($this->user, 'sanctum')
-            ->postJson('/api/transactions/bulk-update', [
-                'updates' => [
-                    [
-                        'id' => $this->transaction->id,
-                        'field' => 'status',
-                        'value' => 'completed'
-                    ],
-                    [
-                        'id' => $transaction2->id,
-                        'field' => 'status',
-                        'value' => 'completed'
-                    ]
-                ]
-            ]);
-
-        $response->assertStatus(200)
-            ->assertJson([
-                'success' => true
-            ]);
-
-        $this->assertDatabaseHas('transactions', [
-            'id' => $this->transaction->id,
-            'status' => 'completed'
-        ]);
-
-        $this->assertDatabaseHas('transactions', [
-            'id' => $transaction2->id,
-            'status' => 'completed'
-        ]);
+        $this->actingAs($this->agent);
+        $res = $this->postJson('/graphql', ['query' => 'mutation { updateTransaction(id: ' . $this->transaction->id . ', status: "completed") { id } }']);
+        $this->assertStringContainsString('updateTransaction', $res->json('errors.0.message'));
+        $this->postJson('/graphql', ['query' => 'mutation { updateClient(id: ' . $this->transaction->client_id . ', name: "X") { id } }'])
+            ->assertJsonPath('errors.0.message', 'This action is unauthorized.');
+        $this->assertSame('pending', $this->transaction->fresh()->status);
     }
 }

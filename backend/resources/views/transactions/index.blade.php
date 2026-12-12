@@ -51,6 +51,15 @@
             </select>
         </div>
         <div class="filter-adv {{ $advOpen ? '' : 'hidden' }} sm:block">
+            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ __('Sending country') }}</label>
+            <select name="origin" class="{{ $input }}">
+                <option value="">{{ __('All countries') }}</option>
+                @foreach($countries as $c)
+                    <option value="{{ $c->id }}" {{ (string) $filters['origin'] === (string) $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="filter-adv {{ $advOpen ? '' : 'hidden' }} sm:block">
             <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ __('Destination') }}</label>
             <select name="country" class="{{ $input }}">
                 <option value="">{{ __('All countries') }}</option>
@@ -162,7 +171,7 @@
                     </td>
                     <td class="px-4 py-3 text-sm">
                         <span class="text-gray-900">{{ optional($t->client)->name ?? '—' }}</span>
-                        <span class="block text-xs text-gray-400">{{ optional($t->client)->phone }}</span>
+                        <span class="block text-xs text-gray-400">{{ optional($t->originCountry)->name }}{{ optional($t->client)->phone ? ' · ' . $t->client->phone : '' }}</span>
                     </td>
                     <td class="px-4 py-3 text-sm">
                         <span class="text-gray-900">{{ $t->recipient_name ?: '—' }}</span>
@@ -177,6 +186,9 @@
                         <span class="font-semibold text-gray-900">{{ number_format($t->amount, 0, ',', ' ') }} {{ $t->currency }}</span>
                         @if($t->fee_amount > 0)
                             <span class="block text-xs text-gray-400">+ {{ number_format($t->fee_amount, 0, ',', ' ') }} {{ __('fees') }}</span>
+                        @endif
+                        @if($t->withdraw_fee > 0)
+                            <span class="block text-xs text-gray-400">− {{ number_format($t->withdraw_fee, 0, ',', ' ') }} {{ __('withdrawal fee') }}</span>
                         @endif
                     </td>
                     <td class="px-4 py-3 text-sm">

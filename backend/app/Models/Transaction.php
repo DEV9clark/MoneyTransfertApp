@@ -54,6 +54,8 @@ class Transaction extends Model
         'total_amount',
         'destination',
         'destination_country_id',
+        'origin_country_id',
+        'withdraw_fee',
         'payout_mode_id',
         'payout_provider',
         'payout_channel',
@@ -90,6 +92,7 @@ class Transaction extends Model
     protected $casts = [
         'amount' => 'float',
         'fee_amount' => 'float',
+        'withdraw_fee' => 'float',
         'total_amount' => 'float',
         'expires_at' => 'datetime',
         'paid_at' => 'datetime',
@@ -105,6 +108,17 @@ class Transaction extends Model
     public function payoutWallet()
     {
         return $this->belongsTo(Wallet::class, 'payout_wallet_id');
+    }
+
+    public function originCountry()
+    {
+        return $this->belongsTo(Country::class, 'origin_country_id');
+    }
+
+    /** Montant remis au bénéficiaire : montant envoyé moins les frais de retrait éventuels. */
+    public function payoutAmount(): float
+    {
+        return round((float) $this->amount - (float) $this->withdraw_fee, 2);
     }
 
     public function payoutMode()
@@ -172,6 +186,8 @@ class Transaction extends Model
             'has_deposit_receipt' => $this->sender_receipt_number !== null,
             'has_withdrawal_receipt' => $this->status === self::STATUS_COMPLETED,
             // Mode de réception choisi + suivi du versement / du paiement in-app
+            'withdraw_fee' => (float) $this->withdraw_fee,
+            'receive_amount' => $this->payoutAmount(),
             'payout_mode' => $this->payoutMode ? $this->payoutMode->toApiArray() : null,
             'payout_account' => $this->payout_account,
             'payout_status' => $this->payout_status,

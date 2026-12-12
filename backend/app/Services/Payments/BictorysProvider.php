@@ -91,7 +91,7 @@ class BictorysProvider implements PaymentProvider
         $country = $transaction->destinationCountry;
 
         $body = [
-            'amount' => (int) round($transaction->amount),
+            'amount' => (int) round($transaction->payoutAmount()),
             'currency' => $transaction->currency,
             'country' => optional($country)->code,
             'customerObject' => [

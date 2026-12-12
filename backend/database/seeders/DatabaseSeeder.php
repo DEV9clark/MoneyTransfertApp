@@ -16,5 +16,8 @@ class DatabaseSeeder extends Seeder
 
         // Modes de transfert par défaut (NISI'S Direct partout, mobile money selon le pays).
         \App\Models\TransferMode::seedDefaults();
+
+        // Corridors (copie de la grille générale : pourcentages à corriger dans Tarifs & frais).
+        \Illuminate\Support\Facades\Artisan::call('tariffs:open-corridors');
     }
 }

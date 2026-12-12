@@ -71,8 +71,6 @@ class TransactionService
 
         $amount = round((float) $data['amount'], 2);
         $this->checkLimits($amount);
-        $fee = $this->tariffService->calculateFee($amount, Transaction::TYPE_SEND);
-        $total = round($amount + $fee, 2);
 
         $destination = $this->resolveCountry($data['destination_country_id'] ?? null, $data['destination'] ?? null);
         if (!$destination) {
@@ -82,14 +80,20 @@ class TransactionService
             throw new TransferException("Les envois vers {$destination->name} sont suspendus.");
         }
 
+        // Corridor : pays de l'agent → pays du bénéficiaire, frais selon le mode de réception.
         [$mode, $account] = $this->resolvePayoutMode($destination, $data);
+        $origin = $agent->countryRef;
+        $fees = $this->tariffService->corridorFees($origin, $destination, $amount, optional($mode)->kind);
+        $fee = $fees['fee'];
+        $total = round($amount + $fee, 2);
         $code = TransferCode::generate();
 
-        $transaction = DB::transaction(function () use ($agent, $agentWallet, $data, $amount, $fee, $total, $destination, $code, $mode, $account) {
+        $transaction = DB::transaction(function () use ($agent, $agentWallet, $data, $amount, $fee, $total, $destination, $code, $mode, $account, $origin, $fees) {
             /** @var Wallet $wallet */
             $wallet = Wallet::whereKey($agentWallet->id)->lockForUpdate()->first();
 
-            if (false) {
+            // Contrôle du float de l'agent (désactivable uniquement par TRANSFER_ALLOW_NEGATIVE_BALANCE=true).
+            if (!config('transfer.allow_negative_balance') && $wallet->balance < $total) {
                 throw new TransferException(
                     'Solde insuffisant. Requis : ' . $this->money($total, $wallet->currency)
                     . ', disponible : ' . $this->money($wallet->balance, $wallet->currency) . '.'
@@ -122,6 +126,8 @@ class TransactionService
                 'reference' => TransferCode::reference(),
                 'withdrawal_code_hash' => TransferCode::hash($code),
                 'expires_at' => now()->addDays((int) config('transfer.code_ttl_days', 30)),
+                'origin_country_id' => optional($origin)->id,
+                'withdraw_fee' => $fees['withdraw_fee'],
             ] + $this->payoutAttributes($mode, $account));
 
             $transaction->sender_receipt_number = TransferCode::receiptNumber('DEP', $transaction);
@@ -187,16 +193,19 @@ class TransactionService
                 );
             }
 
-            $wallet->balance = round($wallet->balance + $transaction->amount, 2);
+            // L'agent remet le montant net (montant - frais de retrait) ; les frais vont en commissions.
+            $paid = $transaction->payoutAmount();
+            $wallet->balance = round($wallet->balance + $paid, 2);
             $wallet->save();
 
             Ledger::create([
                 'transaction_id' => $transaction->id,
                 'wallet_id' => $wallet->id,
-                'amount' => $transaction->amount,
+                'amount' => $paid,
                 'balance_after' => $wallet->balance,
                 'type' => 'credit',
             ]);
+            $this->bookWithdrawFee($transaction);
 
             $transaction->fill([
                 'status' => Transaction::STATUS_COMPLETED,
@@ -391,7 +400,6 @@ class TransactionService
     {
         $amount = round((float) $data['amount'], 2);
         $this->checkLimits($amount);
-        $fee = $this->tariffService->calculateFee($amount, Transaction::TYPE_SEND);
 
         $destination = Country::find($data['destination_country_id']);
         if (!$destination) {
@@ -412,6 +420,11 @@ class TransactionService
         $this->checkClientDailyLimit($client, $amount);
         [$mode, $account] = $this->resolvePayoutMode($destination, $data);
 
+        // Corridor : pays du client → pays du bénéficiaire, frais selon le mode de réception.
+        $origin = $client->country;
+        $fees = $this->tariffService->corridorFees($origin, $destination, $amount, optional($mode)->kind);
+        $fee = $fees['fee'];
+
         $transaction = Transaction::create([
             'uuid' => (string) Str::uuid(),
             'client_id' => $client->id,
@@ -431,6 +444,8 @@ class TransactionService
             'reference' => TransferCode::reference(),
             'payment_code' => TransferCode::paymentCode(),
             'expires_at' => now()->addHours((int) config('transfer.preorder_ttl_hours', 48)),
+            'origin_country_id' => optional($origin)->id,
+            'withdraw_fee' => $fees['withdraw_fee'],
         ] + $this->payoutAttributes($mode, $account));
 
         AuditLogger::log('preorder.created', $transaction, ['amount' => $amount, 'fee' => $fee]);
@@ -482,8 +497,7 @@ class TransactionService
                 throw new TransferException("Devise incompatible : ce pré-envoi est en {$tx->currency}, votre portefeuille en {$wallet->currency}.");
             }
             // if ($wallet->balance < $tx->total_amount) {
-            if (false) 
-            {
+            if (!config('transfer.allow_negative_balance') && $wallet->balance < $tx->total_amount) {
                 throw new TransferException(
                     'Solde insuffisant. Requis : ' . $this->money($tx->total_amount, $wallet->currency)
                     . ', disponible : ' . $this->money($wallet->balance, $wallet->currency) . '.'
@@ -565,16 +579,18 @@ class TransactionService
             }
 
             $wallet = Wallet::whereKey(Wallet::provider($tx->payout_provider, $tx->currency)->id)->lockForUpdate()->first();
-            $wallet->balance = round($wallet->balance + $tx->amount, 2);
+            $paid = $tx->payoutAmount();
+            $wallet->balance = round($wallet->balance + $paid, 2);
             $wallet->save();
 
             Ledger::create([
                 'transaction_id' => $tx->id,
                 'wallet_id' => $wallet->id,
-                'amount' => $tx->amount,
+                'amount' => $paid,
                 'balance_after' => $wallet->balance,
                 'type' => 'credit',
             ]);
+            $this->bookWithdrawFee($tx);
 
             $tx->fill([
                 'status' => Transaction::STATUS_COMPLETED,
@@ -846,6 +862,25 @@ class TransactionService
         }
     }
 
+    /** Frais de retrait (déduits du montant reçu) crédités au portefeuille des commissions. */
+    private function bookWithdrawFee(Transaction $transaction): void
+    {
+        if ((float) $transaction->withdraw_fee <= 0) {
+            return;
+        }
+        $revenue = Wallet::whereKey(Wallet::revenue($transaction->currency)->id)->lockForUpdate()->first();
+        $revenue->balance = round($revenue->balance + $transaction->withdraw_fee, 2);
+        $revenue->save();
+
+        Ledger::create([
+            'transaction_id' => $transaction->id,
+            'wallet_id' => $revenue->id,
+            'amount' => $transaction->withdraw_fee,
+            'balance_after' => $revenue->balance,
+            'type' => 'fee',
+        ]);
+    }
+
     /** @throws TransferException */
     private function assertPayable(?Transaction $transaction): void
     {
@@ -982,7 +1017,7 @@ class TransactionService
                 (string) $transaction->recipient_phone,
                 $code,
                 $transaction->reference,
-                $transaction->amount,
+                $transaction->payoutAmount(),
                 $transaction->currency,
                 optional($transaction->client)->name ?? 'un client',
                 optional($transaction->expires_at)->format('d/m/Y'),
@@ -998,7 +1033,7 @@ class TransactionService
                 (string) $transaction->recipient_phone,
                 $code,
                 $transaction->reference,
-                $transaction->amount,
+                $transaction->payoutAmount(),
                 $transaction->currency,
                 optional($transaction->client)->name ?? 'un client',
                 optional($transaction->destinationCountry)->phone_code,
@@ -1015,7 +1050,7 @@ class TransactionService
             $message = sprintf(
                 "NISI'S Transfert : %s vous envoie %s sur votre compte %s (%s). Ref %s.",
                 optional($transaction->client)->name ?? 'un client',
-                $this->money($transaction->amount, $transaction->currency),
+                $this->money($transaction->payoutAmount(), $transaction->currency),
                 $transaction->payoutMode->label,
                 $transaction->payout_account,
                 $transaction->reference

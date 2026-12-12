@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', async () => {
-    const api = new DashboardApi('/');
+    const api = new DashboardApi((window.APP_BASE || '') + '/');
     let transactionsData = [];
 
     // Currency Logic

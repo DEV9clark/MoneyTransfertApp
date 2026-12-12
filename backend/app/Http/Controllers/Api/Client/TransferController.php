@@ -79,16 +79,26 @@ class TransferController extends Controller
 
     public function quote(Request $request, TariffService $tariffs)
     {
-        $data = $request->validate(['amount' => 'required|numeric|min:1']);
+        $data = $request->validate([
+            'amount' => 'required|numeric|min:1',
+            // Corridor : pays du client → pays du bénéficiaire, selon le mode de réception.
+            'destination_country_id' => 'nullable|integer|exists:countries,id',
+            'payout_mode_id' => 'nullable|integer|exists:transfer_modes,id',
+        ]);
 
-        return $this->handle(function () use ($data, $tariffs) {
+        return $this->handle(function () use ($request, $data, $tariffs) {
             $amount = round((float) $data['amount'], 2);
-            $fee = $tariffs->calculateFee($amount, 'send');
+            $client = $request->user();
+            $destination = Country::find($data['destination_country_id'] ?? null) ?? $client->country;
+            $mode = !empty($data['payout_mode_id']) ? TransferMode::find($data['payout_mode_id']) : null;
+            $fees = $tariffs->corridorFees($client->country, $destination, $amount, optional($mode)->kind ?? TransferMode::KIND_CASH);
 
             return response()->json([
                 'amount' => $amount,
-                'fee' => $fee,
-                'total' => round($amount + $fee, 2),
+                'fee' => $fees['fee'],
+                'withdraw_fee' => $fees['withdraw_fee'],
+                'receive_amount' => $fees['receive_amount'],
+                'total' => round($amount + $fees['fee'], 2),
                 'currency' => config('transfer.default_currency', 'XOF'),
             ]);
         });
